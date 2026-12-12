@@ -58,7 +58,7 @@ function buildWhatsappUrl(message) {
 function showToast(msg, type = 'success') {
   const container = document.getElementById('toastContainer');
   const el = document.createElement('div');
-  const bg = type === 'error' ? 'bg-crimson text-white' : 'bg-neon text-obsidian';
+  const bg = type === 'error' ? 'bg-crimson text-white' : 'bg-pinkBrand text-white';
   el.className = `${bg} px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm shadow-xl animate-in pointer-events-auto`;
   el.textContent = msg;
   container.appendChild(el);
@@ -96,7 +96,7 @@ function compressImageFile(file, maxWidth = 960, quality = 0.78) {
 }
 
 function syncBranding() {
-  const title = state.settings.storeName || 'Game Accounts Marketplace';
+  const title = state.settings.storeName || 'Ayaz Aatish Marketplace';
   const owner = state.settings.ownerName || 'Ayaz Aatish';
   const phone = state.settings.whatsapp || '+923268878899';
   const waLink = `https://wa.me/${cleanPhoneDigits(phone)}`;
@@ -123,8 +123,8 @@ function renderHub() {
     const active = cat === activeCategory;
     return `<button type="button" data-cat="${escapeHtml(cat)}" class="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
       active
-        ? 'bg-neon text-obsidian shadow-md shadow-neon/20'
-        : 'bg-panel hover:bg-white/10 text-slate-300 border border-white/10'
+        ? 'bg-pinkBrand text-white shadow-md shadow-pink-500/20'
+        : 'bg-white hover:bg-pink-50 text-slate-600 border border-pink-200'
     }">${escapeHtml(cat)}</button>`;
   }).join('');
 
@@ -162,31 +162,31 @@ function renderHub() {
         : (gameAccs.length ? Math.min(...gameAccs.map(a => Number(a.price) || 0)) : 0);
 
       return `
-        <article data-open-game="${escapeHtml(game.id)}" class="group cursor-pointer rounded-3xl bg-card border border-white/10 overflow-hidden card-glow flex flex-col">
-          <div class="relative aspect-[4/3] overflow-hidden bg-obsidian">
+        <article data-open-game="${escapeHtml(game.id)}" class="group cursor-pointer rounded-3xl bg-white border border-pink-100 overflow-hidden card-glow flex flex-col shadow-sm">
+          <div class="relative aspect-[4/3] overflow-hidden bg-pink-50">
             <img src="${escapeHtml(game.cover)}" alt="${escapeHtml(game.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-            <div class="absolute inset-0 bg-gradient-to-t from-card via-card/20 to-transparent"></div>
-            <div class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-obsidian/80 backdrop-blur-md border border-white/15 text-[11px] font-bold text-gold">
+            <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
+            <div class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-white/90 backdrop-blur-md border border-pink-100 text-[11px] font-bold text-pinkBrand">
               ${escapeHtml(game.category)}
             </div>
-            <div class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-neon text-obsidian text-[11px] font-extrabold shadow">
+            <div class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-pinkBrand text-white text-[11px] font-extrabold shadow">
               ${availAccs.length} Account${availAccs.length === 1 ? '' : 's'}
             </div>
           </div>
           <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
             <div>
               <div class="flex items-center justify-between gap-2">
-                <h2 class="text-xl font-extrabold text-white group-hover:text-neon transition-colors">${escapeHtml(game.name)}</h2>
+                <h2 class="text-xl font-extrabold text-darkText group-hover:text-pinkBrand transition-colors">${escapeHtml(game.name)}</h2>
                 <span class="text-[11px] text-slate-400 font-medium">${escapeHtml(game.platform || 'Mobile / PC')}</span>
               </div>
-              <p class="text-xs sm:text-sm text-slate-400 mt-1">${escapeHtml(game.tagline || 'Verified accounts ready for transfer')}</p>
+              <p class="text-xs sm:text-sm text-slate-500 mt-1">${escapeHtml(game.tagline || 'Verified accounts ready for transfer')}</p>
             </div>
-            <div class="flex items-center justify-between pt-3 border-t border-white/10">
+            <div class="flex items-center justify-between pt-3 border-t border-pink-100">
               <div>
                 <span class="text-[11px] text-slate-400 block">Starting from</span>
-                <span class="text-base font-black text-white">${gameAccs.length ? formatPrice(minPrice) : 'No IDs yet'}</span>
+                <span class="text-base font-black text-darkText">${gameAccs.length ? formatPrice(minPrice) : 'No IDs yet'}</span>
               </div>
-              <span class="px-3.5 py-2 rounded-xl bg-white/10 group-hover:bg-neon group-hover:text-obsidian text-white text-xs font-bold flex items-center gap-1.5 transition-colors">
+              <span class="px-3.5 py-2 rounded-xl bg-pink-50 group-hover:bg-pinkBrand group-hover:text-white text-pinkBrand text-xs font-bold flex items-center gap-1.5 transition-colors">
                 Open Accounts
                 <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
               </span>
@@ -230,15 +230,15 @@ function renderGameAccounts() {
 
   document.getElementById('selectedGameBanner').innerHTML = `
     <div class="relative h-44 sm:h-52">
-      <img src="${escapeHtml(game.cover)}" alt="${escapeHtml(game.name)}" class="w-full h-full object-cover opacity-55" />
-      <div class="absolute inset-0 bg-gradient-to-r from-obsidian via-obsidian/80 to-transparent"></div>
+      <img src="${escapeHtml(game.cover)}" alt="${escapeHtml(game.name)}" class="w-full h-full object-cover opacity-60" />
+      <div class="absolute inset-0 bg-gradient-to-r from-white via-white/80 to-transparent"></div>
       <div class="absolute inset-0 p-6 sm:p-8 flex flex-col justify-end">
         <div class="flex flex-wrap items-center gap-2 mb-2">
-          <span class="px-2.5 py-1 rounded-lg bg-gold/20 border border-gold/40 text-gold text-xs font-bold">${escapeHtml(game.category)}</span>
-          <span class="px-2.5 py-1 rounded-lg bg-neon/20 border border-neon/40 text-neon text-xs font-bold">${availCount} Available • ${gameAccs.length} Total</span>
+          <span class="px-2.5 py-1 rounded-lg bg-pink-100 border border-pink-200 text-pink-700 text-xs font-bold">${escapeHtml(game.category)}</span>
+          <span class="px-2.5 py-1 rounded-lg bg-green-100 border border-green-200 text-green-700 text-xs font-bold">${availCount} Available • ${gameAccs.length} Total</span>
         </div>
-        <h1 class="text-2xl sm:text-4xl font-black text-white">${escapeHtml(game.name)} Accounts</h1>
-        <p class="text-xs sm:text-sm text-slate-300 mt-1 max-w-xl">${escapeHtml(game.tagline || '')}</p>
+        <h1 class="text-2xl sm:text-4xl font-black text-darkText">${escapeHtml(game.name)} Accounts</h1>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1 max-w-xl">${escapeHtml(game.tagline || '')}</p>
       </div>
     </div>
   `;
@@ -279,28 +279,28 @@ function renderGameAccounts() {
       const waUrl = buildWhatsappUrl(waMsg);
 
       return `
-        <article class="rounded-3xl bg-card border border-white/10 p-5 sm:p-6 card-glow flex flex-col justify-between space-y-4">
+        <article class="rounded-3xl bg-white border border-pink-100 p-5 sm:p-6 card-glow flex flex-col justify-between space-y-4 shadow-sm">
           <div class="space-y-4">
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <div class="flex items-center gap-2 mb-1">
-                  <span class="px-2 py-0.5 rounded-md bg-white/10 text-slate-300 font-mono text-[11px] font-bold">#${escapeHtml(acc.id)}</span>
-                  <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold ${isSold ? 'bg-crimson text-white' : 'bg-neon text-obsidian'}">${escapeHtml(acc.status)}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-pink-50 text-pink-600 font-mono text-[11px] font-bold">#${escapeHtml(acc.id)}</span>
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold ${isSold ? 'bg-crimson text-white' : 'bg-green-500 text-white'}">${escapeHtml(acc.status)}</span>
                 </div>
-                <h3 class="text-lg sm:text-xl font-extrabold text-white">${escapeHtml(acc.title)}</h3>
+                <h3 class="text-lg sm:text-xl font-extrabold text-darkText">${escapeHtml(acc.title)}</h3>
               </div>
               <div class="text-right">
-                <span class="px-3.5 py-1.5 rounded-full bg-neon/15 border border-neon/40 text-neon font-black text-base sm:text-lg inline-block">
+                <span class="px-3.5 py-1.5 rounded-full bg-pink-50 border border-pink-200 text-pinkBrand font-black text-base sm:text-lg inline-block">
                   ${formatPrice(acc.price)}
                 </span>
               </div>
             </div>
 
             <!-- Highlights Grid -->
-            <div class="grid grid-cols-2 gap-2 bg-obsidian/60 p-3.5 rounded-2xl border border-white/5">
+            <div class="grid grid-cols-2 gap-2 bg-pink-50/50 p-3.5 rounded-2xl border border-pink-100">
               ${(acc.tags || []).map(tag => `
-                <div class="flex items-center gap-1.5 text-xs text-slate-200 font-medium">
-                  <span class="w-1.5 h-1.5 rounded-full bg-neon shrink-0"></span>
+                <div class="flex items-center gap-1.5 text-xs text-slate-600 font-medium">
+                  <span class="w-1.5 h-1.5 rounded-full bg-pinkBrand shrink-0"></span>
                   <span>${escapeHtml(tag)}</span>
                 </div>
               `).join('')}
@@ -309,26 +309,26 @@ function renderGameAccounts() {
             <!-- 8-Pic Thumbnail Grid -->
             <div class="grid grid-cols-4 gap-2">
               ${pics.map((src, idx) => `
-                <button type="button" data-lightbox-acc="${escapeHtml(acc.id)}" data-lightbox-idx="${idx}" class="relative aspect-square rounded-xl overflow-hidden border border-white/15 hover:border-neon bg-obsidian group focus:outline-none">
+                <button type="button" data-lightbox-acc="${escapeHtml(acc.id)}" data-lightbox-idx="${idx}" class="relative aspect-square rounded-xl overflow-hidden border border-pink-100 hover:border-pinkBrand bg-pink-50 group focus:outline-none">
                   <img src="${escapeHtml(src)}" data-fallback="${escapeHtml(game.cover)}" alt="${escapeHtml(acc.title)} Pic ${idx + 1}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                  <span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/70 text-[10px] text-white opacity-0 group-hover:opacity-100 transition-opacity">View</span>
+                  <span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/60 text-[10px] text-white opacity-0 group-hover:opacity-100 transition-opacity">View</span>
                 </button>
               `).join('')}
             </div>
           </div>
 
           <!-- Actions -->
-          <div class="pt-3 border-t border-white/10 flex items-center gap-2">
+          <div class="pt-3 border-t border-pink-100 flex items-center gap-2">
             <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="flex-1 py-3 px-4 rounded-xl ${
-              isSold ? 'bg-slate-700 text-slate-300 pointer-events-none' : 'bg-[#25D366] hover:bg-[#1ebe5d] text-slate-950 shadow-lg shadow-[#25D366]/20'
+              isSold ? 'bg-slate-200 text-slate-400 pointer-events-none' : 'bg-[#25D366] hover:bg-[#1ebe5d] text-white shadow-lg shadow-green-500/20'
             } font-extrabold text-sm flex items-center justify-center gap-2 transition-colors">
               <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24"><path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.516.078-1.172.109-1.891-.125-.438-.141-1-.328-1.719-.641-3.031-1.313-5-4.375-5.156-4.578-.156-.203-1.234-1.641-1.234-3.125s.781-2.219 1.063-2.516c.281-.297.609-.375.813-.375.203 0 .406 0 .578.016.188.016.438-.078.688.531.25.609.859 2.094.938 2.25.078.156.125.344.031.547-.094.203-.141.328-.281.5-.141.172-.297.391-.422.516-.141.141-.297.297-.125.594.172.297.766 1.266 1.641 2.047 1.125 1 2.078 1.313 2.375 1.469.297.156.469.125.641-.078.172-.203.75-.875.953-1.172.203-.297.406-.25.688-.141.281.109 1.781.844 2.094 1 .313.156.516.234.594.359.078.125.078.734-.172 1.438z"/></svg>
               ${isSold ? 'Sold Out' : 'Order via WhatsApp'}
             </a>
-            <button type="button" data-edit-account="${escapeHtml(acc.id)}" title="Edit Account" class="p-3 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 transition-colors">
+            <button type="button" data-edit-account="${escapeHtml(acc.id)}" title="Edit Account" class="hidden admin-only p-3 rounded-xl bg-pink-50 hover:bg-pink-100 text-slate-600 transition-colors">
               <i data-lucide="pencil" class="w-4 h-4"></i>
             </button>
-            <button type="button" data-delete-account="${escapeHtml(acc.id)}" title="Delete Account" class="p-3 rounded-xl bg-crimson/10 hover:bg-crimson/25 text-crimson transition-colors">
+            <button type="button" data-delete-account="${escapeHtml(acc.id)}" title="Delete Account" class="hidden admin-only p-3 rounded-xl bg-crimson/10 hover:bg-crimson/20 text-crimson transition-colors">
               <i data-lucide="trash-2" class="w-4 h-4"></i>
             </button>
           </div>
@@ -336,7 +336,6 @@ function renderGameAccounts() {
       `;
     }).join('');
 
-    // Fallback for any missing local images when previewed without user's image folder
     grid.querySelectorAll('img[data-fallback]').forEach(img => {
       img.addEventListener('error', () => {
         if (img.dataset.fallback && img.src !== img.dataset.fallback) {
@@ -373,9 +372,9 @@ function closeLightbox() {
 
 function renderAccountPicsPreview() {
   document.getElementById('accPicsPreview').innerHTML = tempAccountImages.map((src, idx) => `
-    <div class="relative rounded-xl overflow-hidden border border-white/15 aspect-square bg-obsidian">
+    <div class="relative rounded-xl overflow-hidden border border-pink-200 aspect-square bg-white">
       <img src="${escapeHtml(src)}" alt="Pic ${idx + 1}" class="w-full h-full object-cover" />
-      <button type="button" data-remove-temp-pic="${idx}" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/80 text-white flex items-center justify-center text-xs hover:bg-crimson">×</button>
+      <button type="button" data-remove-temp-pic="${idx}" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center text-xs hover:bg-crimson">×</button>
     </div>
   `).join('');
 }
@@ -437,7 +436,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Fallback for owner avatar if profile.jpg is not present yet
   const avatar = document.getElementById('ownerAvatarNav');
   avatar.addEventListener('error', () => {
-    avatar.src = DEFAULT_COVERS.dc25;
+    avatar.src = 'https://ui-avatars.com/api/?name=Ayaz+Aatish&background=ec4899&color=fff';
   }, { once: true });
 
   renderHub();
@@ -621,7 +620,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('settingsForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    state.settings.storeName = document.getElementById('settingStoreName').value.trim() || 'Game Accounts Marketplace';
+    state.settings.storeName = document.getElementById('settingStoreName').value.trim() || 'Ayaz Aatish Marketplace';
     state.settings.ownerName = document.getElementById('settingOwnerName').value.trim() || 'Ayaz Aatish';
     state.settings.whatsapp = document.getElementById('settingWhatsapp').value.trim() || '+923268878899';
     saveState();
