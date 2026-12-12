@@ -1,40 +1,654 @@
-const KEY="aatish_marketplace_pro_v1";
-let db=loadDB(),activeCategory="All",selectedGame=null,editingImages=[],lightImages=[],lightIndex=0,editingCover="";
-const $=id=>document.getElementById(id);
-const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const slug=s=>String(s).toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"new-game";
-function clone(x){return JSON.parse(JSON.stringify(x))}
-function loadDB(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.games)&&Array.isArray(x.accounts)&&x.settings)return x}catch(e){}return clone(DEFAULT_DATA)}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast("Browser storage is full. Export a backup and use smaller images.");}}
-function toast(s){const n=document.createElement("div");n.className="toast";n.textContent=s;$("toastWrap").append(n);setTimeout(()=>n.remove(),3000)}
-function money(v){return `${db.settings.currency||"PKR"} ${Number(v||0).toLocaleString()}`}
-function wa(message){const n=(db.settings.whatsapp||"").replace(/\D/g,"");return n?`https://wa.me/${n}?text=${encodeURIComponent(message)}`:"#"}
-function imgFallback(src){return src||""}
-function refreshBrand(){const s=db.settings;$("navStoreName").textContent=s.storeName;$("footerStoreName").textContent=s.storeName;$("footerOwner").textContent=s.ownerName;$("heroDescription").textContent=s.description||"";$("navWhatsApp").href=wa("Assalam o Alaikum! I would like to know more about your game accounts.");$("heroContact").href=$("navWhatsApp").href;$("footerWhatsApp").href=$("navWhatsApp").href;if(s.avatar){$("navAvatar").src=s.avatar;$("navAvatar").style.display="block"}else $("navAvatar").style.display="none"}
-function categories(){return ["All",...new Set(db.games.map(g=>g.category).filter(Boolean))]}
-function renderHome(){refreshBrand();$("gameCount").textContent=db.games.length;$("accountCount").textContent=db.accounts.length;const q=$("gameSearch").value.trim().toLowerCase();$("categoryFilters").innerHTML=categories().map(c=>`<button class="filter ${activeCategory===c?"active":""}" data-category="${safe(c)}">${safe(c)}</button>`).join("");const games=db.games.filter(g=>{if(activeCategory!=="All"&&g.category!==activeCategory)return false;if(!q)return true;return [g.name,g.category,g.description].join(" ").toLowerCase().includes(q)||db.accounts.some(a=>a.gameId===g.id&&[a.title,a.rank,...(a.tags||[])].join(" ").toLowerCase().includes(q))});$("gamesGrid").innerHTML=games.map(g=>{const ac=db.accounts.filter(a=>a.gameId===g.id),avail=ac.filter(a=>a.status==="Available"),min=avail.length?Math.min(...avail.map(a=>+a.price||0)):null;return `<article class="game-card" data-game="${safe(g.id)}"><div class="game-cover"><img src="${safe(g.cover)}" alt="${safe(g.name)}" onerror="this.style.display='none'"><div class="cover-overlay"></div><span class="game-category">${safe(g.category)}</span></div><div class="game-content"><h3>${safe(g.name)}</h3><p>${safe(g.description||g.platform||"Explore account listings.")}</p><div class="game-foot"><div><small>${avail.length} AVAILABLE · ${ac.length} TOTAL</small><b>${min===null?"No listings":`From ${money(min)}`}</b></div><span class="open-label">VIEW ACCOUNTS ↗</span></div></div></article>`}).join("");$("gamesEmpty").classList.toggle("hidden",games.length>0)}
-function openGame(id){selectedGame=id;const g=db.games.find(x=>x.id===id);if(!g)return; $("homeView").classList.add("hidden");$("gameView").classList.remove("hidden");$("accountSearch").value="";$("statusFilter").value="all";$("priceSort").value="featured";$("gameHero").innerHTML=`<img src="${safe(g.cover)}" alt=""><div class="game-hero-copy"><span class="eyebrow">${safe(g.category)} · ${safe(g.platform||"GAMING")}</span><h1>${safe(g.name)}</h1><p>${safe(g.description||"Explore available accounts.")}</p></div>`;renderAccounts();window.scrollTo({top:0,behavior:"smooth"})}
-function goHome(){$("gameView").classList.add("hidden");$("homeView").classList.remove("hidden");selectedGame=null;renderHome();window.scrollTo({top:0,behavior:"smooth"})}
-function renderAccounts(){const q=$("accountSearch").value.toLowerCase().trim(),status=$("statusFilter").value,sort=$("priceSort").value;let list=db.accounts.filter(a=>a.gameId===selectedGame&&(status==="all"||a.status===status)&&(!q||[a.id,a.title,a.rank,a.description,...(a.tags||[])].join(" ").toLowerCase().includes(q)));if(sort==="low")list.sort((a,b)=>a.price-b.price);if(sort==="high")list.sort((a,b)=>b.price-a.price);if(sort==="featured")list.sort((a,b)=>Number(!!b.featured)-Number(!!a.featured));$("accountsGrid").innerHTML=list.map(a=>`<article class="account-card"><div class="account-top"><div><span class="status ${a.status==="Sold"?"sold":""}">${safe(a.status)}</span><h3>${safe(a.title)}</h3><div class="account-meta">${safe(a.rank||a.id)} · ${safe(a.id)}</div></div><div class="price">${money(a.price)}</div></div><div class="tag-list">${(a.tags||[]).map(t=>`<span class="tag">${safe(t)}</span>`).join("")}</div><div class="thumb-row">${(a.images||[]).slice(0,6).map((im,i)=>`<img src="${safe(im)}" alt="Screenshot ${i+1}" data-light="${safe(a.id)}" data-index="${i}" onerror="this.style.display='none'">`).join("")}</div><div class="account-actions"><button class="btn btn-ghost" data-detail="${safe(a.id)}">View details</button><a class="btn ${a.status==="Sold"?"btn-ghost":"btn-primary"}" ${a.status==="Sold"?'aria-disabled="true"':`href="${wa(`Assalam o Alaikum! I am interested in ${a.title} (${a.id}) — ${money(a.price)}.`)}" target="_blank" rel="noopener"`}>${a.status==="Sold"?"Sold out":"Order on WhatsApp ↗"}</a></div></article>`).join("");$("accountsEmpty").classList.toggle("hidden",list.length>0)}
-function showDetail(id){const a=db.accounts.find(x=>x.id===id),g=db.games.find(x=>x.id===a?.gameId);if(!a)return;const pics=a.images?.length?a.images:[];$("detailContent").innerHTML=`<div class="detail-layout"><div><img id="detailMain" class="detail-main-image" src="${safe(pics[0]||g?.cover||"")}" alt="Account screenshot"><div class="detail-thumbs">${pics.map((p,i)=>`<img src="${safe(p)}" data-detail-image="${i}" alt="Screenshot ${i+1}">`).join("")}</div></div><div class="detail-info"><div class="eyebrow">${safe(g?.name||"GAME ACCOUNT")} · ${safe(a.status)}</div><h2>${safe(a.title)}</h2><div class="price">${money(a.price)}</div><p>${safe(a.description||"Contact the seller for further details.")}</p><p><b>Rank / Level:</b> ${safe(a.rank||"Not specified")}<br><b>Listing ID:</b> ${safe(a.id)}</p><div class="tag-list">${(a.tags||[]).map(t=>`<span class="tag">${safe(t)}</span>`).join("")}</div><a class="btn btn-primary" ${a.status==="Sold"?'aria-disabled="true"':`href="${wa(`Assalam o Alaikum! I am interested in ${a.title} (${a.id}) — ${money(a.price)}.`)}" target="_blank" rel="noopener"`}>${a.status==="Sold"?"Sold out":"Contact seller on WhatsApp ↗"}</a></div></div>`;$("detailModal").classList.remove("hidden")}
-function openLight(images,index,title){lightImages=images||[];lightIndex=index||0;if(!lightImages.length)return;$("lightboxImage").src=lightImages[lightIndex];$("lightCaption").textContent=`${title} · ${lightIndex+1} / ${lightImages.length}`;$("lightbox").classList.remove("hidden")}
-function moveLight(d){if(!lightImages.length)return;lightIndex=(lightIndex+d+lightImages.length)%lightImages.length;$("lightboxImage").src=lightImages[lightIndex];$("lightCaption").textContent=`${lightIndex+1} / ${lightImages.length}`}
-function openAdmin(){$("adminModal").classList.remove("hidden");fillProfile();renderAdminLists()}
-function fillProfile(){const s=db.settings;$("storeNameInput").value=s.storeName;$("ownerNameInput").value=s.ownerName;$("whatsappInput").value=s.whatsapp;$("currencyInput").value=s.currency;$("descriptionInput").value=s.description}
-function renderAdminLists(){$("adminGames").innerHTML=db.games.map(g=>`<div class="admin-row"><img src="${safe(g.cover)}" onerror="this.style.opacity=.2"><div class="row-info"><b>${safe(g.name)}</b><small>${safe(g.category)} · ${db.accounts.filter(a=>a.gameId===g.id).length} accounts</small></div><div class="row-actions"><button class="small-action" data-edit-game="${safe(g.id)}">Edit</button><button class="small-action delete" data-delete-game="${safe(g.id)}">Delete</button></div></div>`).join("")||"<p>No games yet.</p>";$("adminAccounts").innerHTML=db.accounts.map(a=>`<div class="admin-row"><div class="row-info"><b>${safe(a.title)}</b><small>${safe(a.id)} · ${money(a.price)} · ${safe(a.status)}</small></div><div class="row-actions"><button class="small-action" data-edit-account="${safe(a.id)}">Edit</button><button class="small-action delete" data-delete-account="${safe(a.id)}">Delete</button></div></div>`).join("")||"<p>No accounts yet.</p>"}
-function switchTab(id){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===id));document.querySelectorAll(".tab-panel").forEach(p=>p.classList.toggle("hidden",p.id!==id))}
-function openEditor(type,id=null){$("editorForm").reset();$("editType").value=type;$("editId").value=id||"";$("gameFields").classList.toggle("hidden",type!=="game");$("accountFields").classList.toggle("hidden",type!=="account");$("editorTitle").innerHTML=(id?"Edit ":"Add ")+(type==="game"?"<span>game</span>":"<span>account</span>");editingImages=[];editingCover="";$("imagePreview").innerHTML="";$("accountGame").innerHTML=db.games.map(g=>`<option value="${safe(g.id)}">${safe(g.name)}</option>`).join("");if(type==="game"&&id){const g=db.games.find(x=>x.id===id);$("gameName").value=g.name;$("gameCategory").value=g.category;$("gamePlatform").value=g.platform||"";$("gameLabel").value=g.label||"";$("gameDescription").value=g.description||"";editingCover=g.cover}else if(type==="account"&&id){const a=db.accounts.find(x=>x.id===id);$("accountGame").value=a.gameId;$("accountTitle").value=a.title;$("accountPrice").value=a.price;$("accountRank").value=a.rank||"";$("accountStatus").value=a.status;$("accountFeatured").value=String(!!a.featured);$("accountTags").value=(a.tags||[]).join(", ");$("accountDescription").value=a.description||"";editingImages=[...(a.images||[])];renderImagePreview()}$("editorModal").classList.remove("hidden")}
-function renderImagePreview(){$("imagePreview").innerHTML=editingImages.map((src,i)=>`<img src="${safe(src)}" title="Screenshot ${i+1}">`).join("")}
-function readImage(file,max=1500){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const scale=Math.min(1,max/im.width),c=document.createElement("canvas");c.width=Math.round(im.width*scale);c.height=Math.round(im.height*scale);c.getContext("2d").drawImage(im,0,0,c.width,c.height);resolve(c.toDataURL("image/jpeg",.78))};im.onerror=reject;im.src=r.result};r.onerror=reject;r.readAsDataURL(file)})}
-$("profileForm").addEventListener("submit",async e=>{e.preventDefault();Object.assign(db.settings,{storeName:$("storeNameInput").value.trim(),ownerName:$("ownerNameInput").value.trim(),whatsapp:$("whatsappInput").value.trim(),currency:$("currencyInput").value.trim()||"PKR",description:$("descriptionInput").value.trim()});for(const [input,key] of [["avatarInput","avatar"],["logoInput","logo"]]){const f=$(input).files[0];if(f)db.settings[key]=await readImage(f,600)}save();refreshBrand();toast("Store profile updated")});
-$("editorForm").addEventListener("submit",async e=>{e.preventDefault();const type=$("editType").value,id=$("editId").value;if(type==="game"){const name=$("gameName").value.trim(),old=db.games.find(x=>x.id===id),coverFile=$("gameCover").files[0];if(coverFile)editingCover=await readImage(coverFile);const item={id:old?.id||slug(name),name,category:$("gameCategory").value.trim(),platform:$("gamePlatform").value.trim(),label:$("gameLabel").value.trim(),description:$("gameDescription").value.trim(),cover:editingCover||""};if(old)Object.assign(old,item);else db.games.push(item)}else{const old=db.accounts.find(x=>x.id===id),gameId=$("accountGame").value,files=[...$("accountImages").files];for(const f of files)editingImages.push(await readImage(f));const item={id:old?.id||`${slug(gameId).slice(0,4).toUpperCase()}-${Date.now().toString().slice(-5)}`,gameId,title:$("accountTitle").value.trim(),price:Number($("accountPrice").value),rank:$("accountRank").value.trim(),status:$("accountStatus").value,featured:$("accountFeatured").value==="true",tags:$("accountTags").value.split(",").map(x=>x.trim()).filter(Boolean),description:$("accountDescription").value.trim(),images:editingImages};if(old)Object.assign(old,item);else db.accounts.unshift(item)}save();$("editorModal").classList.add("hidden");renderAdminLists();renderHome();if(selectedGame)renderAccounts();toast("Saved successfully")});
-$("accountImages").addEventListener("change",async e=>{for(const f of e.target.files){try{editingImages.push(await readImage(f));}catch{toast("Could not load an image")}}renderImagePreview();e.target.value=""});
-$("gameCover").addEventListener("change",async e=>{if(e.target.files[0]){editingCover=await readImage(e.target.files[0]);toast("Cover image selected")}});
+const STORAGE_KEY = 'ayaz_game_marketplace_v1';
 
-document.addEventListener("click",e=>{const t=e.target.closest("button,[data-game],[data-detail],[data-light],[data-detail-image]");if(!t)return;if(t.dataset.close){$(t.dataset.close).classList.add("hidden");return}if(t.id==="homeBrand"||t.id==="backHome"){goHome();return}if(t.id==="openAdmin"){openAdmin();return}if(t.dataset.category){activeCategory=t.dataset.category;renderHome();return}if(t.dataset.game){openGame(t.dataset.game);return}if(t.dataset.detail){showDetail(t.dataset.detail);return}if(t.dataset.light){const a=db.accounts.find(x=>x.id===t.dataset.light);openLight(a.images,Number(t.dataset.index),a.title);return}if(t.dataset.detailImage!==undefined){const a=db.accounts.find(x=>x.id===$("detailContent").querySelector(".detail-info")?.dataset?.id);const src=t.src;$("detailMain").src=src;return}if(t.dataset.tab){switchTab(t.dataset.tab);return}if(t.id==="newGame"){openEditor("game");return}if(t.id==="newAccount"){if(!db.games.length){toast("Add a game first");return}openEditor("account");return}if(t.dataset.editGame){openEditor("game",t.dataset.editGame);return}if(t.dataset.editAccount){openEditor("account",t.dataset.editAccount);return}if(t.dataset.deleteGame){const id=t.dataset.deleteGame;if(confirm("Delete this game and all its account listings?")){db.games=db.games.filter(g=>g.id!==id);db.accounts=db.accounts.filter(a=>a.gameId!==id);save();renderAdminLists();renderHome();toast("Game deleted")};return}if(t.dataset.deleteAccount){const id=t.dataset.deleteAccount;if(confirm("Delete this account listing?")){db.accounts=db.accounts.filter(a=>a.id!==id);save();renderAdminLists();renderHome();if(selectedGame)renderAccounts();toast("Account deleted")};return}if(t.id==="lightboxClose")$("lightbox").classList.add("hidden");if(t.id==="lightPrev")moveLight(-1);if(t.id==="lightNext")moveLight(1)});
-$("gameSearch").addEventListener("input",renderHome);$("accountSearch").addEventListener("input",renderAccounts);$("statusFilter").addEventListener("change",renderAccounts);$("priceSort").addEventListener("change",renderAccounts);
-$("exportData").addEventListener("click",()=>{const blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="aatish-marketplace-backup.json";a.click();URL.revokeObjectURL(url);toast("Backup downloaded")});
-$("importData").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!Array.isArray(x.games)||!Array.isArray(x.accounts)||!x.settings)throw Error();if(confirm("Replace current store data with this backup?")){db=x;save();refreshBrand();renderHome();renderAdminLists();fillProfile();toast("Backup restored")}}catch{toast("Invalid backup file")}e.target.value=""});
-$("resetData").addEventListener("click",()=>{if(confirm("Reset all current store data to the sample demo? Export a backup first if needed.")){db=clone(DEFAULT_DATA);save();refreshBrand();renderHome();renderAdminLists();fillProfile();toast("Demo data restored")}});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("lightbox").classList.add("hidden");document.querySelectorAll(".modal").forEach(m=>m.classList.add("hidden"))}if(!$("lightbox").classList.contains("hidden")){if(e.key==="ArrowLeft")moveLight(-1);if(e.key==="ArrowRight")moveLight(1)}});
-$("year").textContent=new Date().getFullYear();renderHome();
+let state = loadState();
+let currentView = 'hub';
+let selectedGameId = null;
+let activeCategory = 'All';
+let tempAccountImages = [];
+let tempGameCover = '';
+let confirmCallback = null;
+let lightboxImages = [];
+let lightboxIndex = 0;
+let lightboxTitle = '';
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.games) && Array.isArray(parsed.accounts)) {
+        return parsed;
+      }
+    }
+  } catch (e) {}
+  return getDefaultState();
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    showToast('Storage almost full — use fewer or smaller images.', 'error');
+  }
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function cleanPhoneDigits(phone) {
+  return String(phone || '+923268878899').replace(/[^0-9]/g, '');
+}
+
+function formatPrice(num) {
+  const n = Number(num) || 0;
+  return 'Rs. ' + n.toLocaleString('en-PK') + ' PKR';
+}
+
+function buildWhatsappUrl(message) {
+  const digits = cleanPhoneDigits(state.settings.whatsapp);
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+}
+
+function showToast(msg, type = 'success') {
+  const container = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  const bg = type === 'error' ? 'bg-crimson text-white' : 'bg-neon text-obsidian';
+  el.className = `${bg} px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm shadow-xl animate-in pointer-events-auto`;
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+function openConfirm(title, message, onConfirm) {
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmMessage').textContent = message;
+  confirmCallback = onConfirm;
+  document.getElementById('confirmModal').classList.remove('hidden');
+}
+
+function compressImageFile(file, maxWidth = 960, quality = 0.78) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const w = Math.round(img.width * scale);
+        const h = Math.round(img.height * scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = ev.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function syncBranding() {
+  const title = state.settings.storeName || 'Game Accounts Marketplace';
+  const owner = state.settings.ownerName || 'Ayaz Aatish';
+  const phone = state.settings.whatsapp || '+923268878899';
+  const waLink = `https://wa.me/${cleanPhoneDigits(phone)}`;
+
+  document.getElementById('storeTitleNav').textContent = title;
+  document.getElementById('storeTitleFooter').textContent = title;
+  document.getElementById('ownerNameNav').textContent = owner;
+  document.getElementById('ownerNameFooter').textContent = owner;
+  document.getElementById('headerWhatsappText').textContent = phone;
+  document.getElementById('footerWhatsappNumber').textContent = phone;
+  document.getElementById('headerWhatsappLink').href = waLink;
+  document.getElementById('footerWhatsappLink').href = waLink;
+}
+
+function renderHub() {
+  syncBranding();
+  const searchQ = document.getElementById('globalSearchInput').value.trim().toLowerCase();
+
+  document.getElementById('statGamesCount').textContent = state.games.length;
+  document.getElementById('statAccountsCount').textContent = state.accounts.length;
+
+  const categories = ['All', ...new Set(state.games.map(g => g.category))];
+  document.getElementById('categoryFilterRow').innerHTML = categories.map(cat => {
+    const active = cat === activeCategory;
+    return `<button type="button" data-cat="${escapeHtml(cat)}" class="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+      active
+        ? 'bg-neon text-obsidian shadow-md shadow-neon/20'
+        : 'bg-panel hover:bg-white/10 text-slate-300 border border-white/10'
+    }">${escapeHtml(cat)}</button>`;
+  }).join('');
+
+  const filteredGames = state.games.filter(game => {
+    const matchesCat = activeCategory === 'All' || game.category === activeCategory;
+    if (!matchesCat) return false;
+    if (!searchQ) return true;
+    const gameMatch =
+      game.name.toLowerCase().includes(searchQ) ||
+      game.category.toLowerCase().includes(searchQ) ||
+      (game.tagline || '').toLowerCase().includes(searchQ);
+    const accMatch = state.accounts.some(a =>
+      a.gameId === game.id && (
+        a.title.toLowerCase().includes(searchQ) ||
+        a.rank.toLowerCase().includes(searchQ) ||
+        a.tags.some(t => t.toLowerCase().includes(searchQ))
+      )
+    );
+    return gameMatch || accMatch;
+  });
+
+  const grid = document.getElementById('gamesGrid');
+  const empty = document.getElementById('gamesEmptyState');
+
+  if (!filteredGames.length) {
+    grid.innerHTML = '';
+    empty.classList.remove('hidden');
+  } else {
+    empty.classList.add('hidden');
+    grid.innerHTML = filteredGames.map(game => {
+      const gameAccs = state.accounts.filter(a => a.gameId === game.id);
+      const availAccs = gameAccs.filter(a => a.status === 'Available');
+      const minPrice = availAccs.length
+        ? Math.min(...availAccs.map(a => Number(a.price) || 0))
+        : (gameAccs.length ? Math.min(...gameAccs.map(a => Number(a.price) || 0)) : 0);
+
+      return `
+        <article data-open-game="${escapeHtml(game.id)}" class="group cursor-pointer rounded-3xl bg-card border border-white/10 overflow-hidden card-glow flex flex-col">
+          <div class="relative aspect-[4/3] overflow-hidden bg-obsidian">
+            <img src="${escapeHtml(game.cover)}" alt="${escapeHtml(game.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+            <div class="absolute inset-0 bg-gradient-to-t from-card via-card/20 to-transparent"></div>
+            <div class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-obsidian/80 backdrop-blur-md border border-white/15 text-[11px] font-bold text-gold">
+              ${escapeHtml(game.category)}
+            </div>
+            <div class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-neon text-obsidian text-[11px] font-extrabold shadow">
+              ${availAccs.length} Account${availAccs.length === 1 ? '' : 's'}
+            </div>
+          </div>
+          <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="text-xl font-extrabold text-white group-hover:text-neon transition-colors">${escapeHtml(game.name)}</h2>
+                <span class="text-[11px] text-slate-400 font-medium">${escapeHtml(game.platform || 'Mobile / PC')}</span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-400 mt-1">${escapeHtml(game.tagline || 'Verified accounts ready for transfer')}</p>
+            </div>
+            <div class="flex items-center justify-between pt-3 border-t border-white/10">
+              <div>
+                <span class="text-[11px] text-slate-400 block">Starting from</span>
+                <span class="text-base font-black text-white">${gameAccs.length ? formatPrice(minPrice) : 'No IDs yet'}</span>
+              </div>
+              <span class="px-3.5 py-2 rounded-xl bg-white/10 group-hover:bg-neon group-hover:text-obsidian text-white text-xs font-bold flex items-center gap-1.5 transition-colors">
+                Open Accounts
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </span>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+  if (window.lucide) lucide.createIcons();
+}
+
+function openGameView(gameId) {
+  selectedGameId = gameId;
+  currentView = 'game';
+  document.getElementById('gamesHubView').classList.add('hidden');
+  document.getElementById('gameAccountsView').classList.remove('hidden');
+  document.getElementById('accountSearchInput').value = '';
+  renderGameAccounts();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function openHubView() {
+  currentView = 'hub';
+  selectedGameId = null;
+  document.getElementById('gameAccountsView').classList.add('hidden');
+  document.getElementById('gamesHubView').classList.remove('hidden');
+  renderHub();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function renderGameAccounts() {
+  const game = state.games.find(g => g.id === selectedGameId);
+  if (!game) {
+    openHubView();
+    return;
+  }
+
+  const gameAccs = state.accounts.filter(a => a.gameId === game.id);
+  const availCount = gameAccs.filter(a => a.status === 'Available').length;
+
+  document.getElementById('selectedGameBanner').innerHTML = `
+    <div class="relative h-44 sm:h-52">
+      <img src="${escapeHtml(game.cover)}" alt="${escapeHtml(game.name)}" class="w-full h-full object-cover opacity-55" />
+      <div class="absolute inset-0 bg-gradient-to-r from-obsidian via-obsidian/80 to-transparent"></div>
+      <div class="absolute inset-0 p-6 sm:p-8 flex flex-col justify-end">
+        <div class="flex flex-wrap items-center gap-2 mb-2">
+          <span class="px-2.5 py-1 rounded-lg bg-gold/20 border border-gold/40 text-gold text-xs font-bold">${escapeHtml(game.category)}</span>
+          <span class="px-2.5 py-1 rounded-lg bg-neon/20 border border-neon/40 text-neon text-xs font-bold">${availCount} Available • ${gameAccs.length} Total</span>
+        </div>
+        <h1 class="text-2xl sm:text-4xl font-black text-white">${escapeHtml(game.name)} Accounts</h1>
+        <p class="text-xs sm:text-sm text-slate-300 mt-1 max-w-xl">${escapeHtml(game.tagline || '')}</p>
+      </div>
+    </div>
+  `;
+
+  const q = document.getElementById('accountSearchInput').value.trim().toLowerCase();
+  const statusF = document.getElementById('accountStatusFilter').value;
+  const sortBy = document.getElementById('accountSortSelect').value;
+
+  let list = gameAccs.filter(acc => {
+    if (statusF !== 'all' && acc.status !== statusF) return false;
+    if (!q) return true;
+    return (
+      acc.id.toLowerCase().includes(q) ||
+      acc.title.toLowerCase().includes(q) ||
+      acc.rank.toLowerCase().includes(q) ||
+      acc.tags.some(t => t.toLowerCase().includes(q))
+    );
+  });
+
+  if (sortBy === 'price-asc') {
+    list.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
+  } else if (sortBy === 'price-desc') {
+    list.sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
+  }
+
+  const grid = document.getElementById('accountsGrid');
+  const empty = document.getElementById('accountsEmptyState');
+
+  if (!list.length) {
+    grid.innerHTML = '';
+    empty.classList.remove('hidden');
+  } else {
+    empty.classList.add('hidden');
+    grid.innerHTML = list.map(acc => {
+      const pics = (acc.images && acc.images.length) ? acc.images : [game.cover];
+      const isSold = acc.status === 'Sold';
+      const waMsg = `Assalam o Alaikum! I want to buy ${game.name} (${acc.title}) - ${formatPrice(acc.price)}`;
+      const waUrl = buildWhatsappUrl(waMsg);
+
+      return `
+        <article class="rounded-3xl bg-card border border-white/10 p-5 sm:p-6 card-glow flex flex-col justify-between space-y-4">
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="px-2 py-0.5 rounded-md bg-white/10 text-slate-300 font-mono text-[11px] font-bold">#${escapeHtml(acc.id)}</span>
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold ${isSold ? 'bg-crimson text-white' : 'bg-neon text-obsidian'}">${escapeHtml(acc.status)}</span>
+                </div>
+                <h3 class="text-lg sm:text-xl font-extrabold text-white">${escapeHtml(acc.title)}</h3>
+              </div>
+              <div class="text-right">
+                <span class="px-3.5 py-1.5 rounded-full bg-neon/15 border border-neon/40 text-neon font-black text-base sm:text-lg inline-block">
+                  ${formatPrice(acc.price)}
+                </span>
+              </div>
+            </div>
+
+            <!-- Highlights Grid -->
+            <div class="grid grid-cols-2 gap-2 bg-obsidian/60 p-3.5 rounded-2xl border border-white/5">
+              ${(acc.tags || []).map(tag => `
+                <div class="flex items-center gap-1.5 text-xs text-slate-200 font-medium">
+                  <span class="w-1.5 h-1.5 rounded-full bg-neon shrink-0"></span>
+                  <span>${escapeHtml(tag)}</span>
+                </div>
+              `).join('')}
+            </div>
+
+            <!-- 8-Pic Thumbnail Grid -->
+            <div class="grid grid-cols-4 gap-2">
+              ${pics.map((src, idx) => `
+                <button type="button" data-lightbox-acc="${escapeHtml(acc.id)}" data-lightbox-idx="${idx}" class="relative aspect-square rounded-xl overflow-hidden border border-white/15 hover:border-neon bg-obsidian group focus:outline-none">
+                  <img src="${escapeHtml(src)}" data-fallback="${escapeHtml(game.cover)}" alt="${escapeHtml(acc.title)} Pic ${idx + 1}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                  <span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/70 text-[10px] text-white opacity-0 group-hover:opacity-100 transition-opacity">View</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="pt-3 border-t border-white/10 flex items-center gap-2">
+            <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="flex-1 py-3 px-4 rounded-xl ${
+              isSold ? 'bg-slate-700 text-slate-300 pointer-events-none' : 'bg-[#25D366] hover:bg-[#1ebe5d] text-slate-950 shadow-lg shadow-[#25D366]/20'
+            } font-extrabold text-sm flex items-center justify-center gap-2 transition-colors">
+              <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24"><path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.516.078-1.172.109-1.891-.125-.438-.141-1-.328-1.719-.641-3.031-1.313-5-4.375-5.156-4.578-.156-.203-1.234-1.641-1.234-3.125s.781-2.219 1.063-2.516c.281-.297.609-.375.813-.375.203 0 .406 0 .578.016.188.016.438-.078.688.531.25.609.859 2.094.938 2.25.078.156.125.344.031.547-.094.203-.141.328-.281.5-.141.172-.297.391-.422.516-.141.141-.297.297-.125.594.172.297.766 1.266 1.641 2.047 1.125 1 2.078 1.313 2.375 1.469.297.156.469.125.641-.078.172-.203.75-.875.953-1.172.203-.297.406-.25.688-.141.281.109 1.781.844 2.094 1 .313.156.516.234.594.359.078.125.078.734-.172 1.438z"/></svg>
+              ${isSold ? 'Sold Out' : 'Order via WhatsApp'}
+            </a>
+            <button type="button" data-edit-account="${escapeHtml(acc.id)}" title="Edit Account" class="p-3 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 transition-colors">
+              <i data-lucide="pencil" class="w-4 h-4"></i>
+            </button>
+            <button type="button" data-delete-account="${escapeHtml(acc.id)}" title="Delete Account" class="p-3 rounded-xl bg-crimson/10 hover:bg-crimson/25 text-crimson transition-colors">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    // Fallback for any missing local images when previewed without user's image folder
+    grid.querySelectorAll('img[data-fallback]').forEach(img => {
+      img.addEventListener('error', () => {
+        if (img.dataset.fallback && img.src !== img.dataset.fallback) {
+          img.src = img.dataset.fallback;
+        }
+      }, { once: true });
+    });
+  }
+  if (window.lucide) lucide.createIcons();
+}
+
+function openLightbox(accountId, startIndex) {
+  const acc = state.accounts.find(a => a.id === accountId);
+  if (!acc) return;
+  const game = state.games.find(g => g.id === acc.gameId);
+  lightboxImages = (acc.images && acc.images.length) ? acc.images : [game ? game.cover : ''];
+  lightboxIndex = startIndex || 0;
+  lightboxTitle = acc.title;
+  updateLightboxView();
+  document.getElementById('lightboxModal').classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+}
+
+function updateLightboxView() {
+  const imgEl = document.getElementById('lightboxImg');
+  imgEl.src = lightboxImages[lightboxIndex] || '';
+  document.getElementById('lightboxCaption').textContent = lightboxTitle;
+  document.getElementById('lightboxCounter').textContent = `${lightboxIndex + 1} / ${lightboxImages.length}`;
+}
+
+function closeLightbox() {
+  document.getElementById('lightboxModal').classList.add('hidden');
+}
+
+function renderAccountPicsPreview() {
+  document.getElementById('accPicsPreview').innerHTML = tempAccountImages.map((src, idx) => `
+    <div class="relative rounded-xl overflow-hidden border border-white/15 aspect-square bg-obsidian">
+      <img src="${escapeHtml(src)}" alt="Pic ${idx + 1}" class="w-full h-full object-cover" />
+      <button type="button" data-remove-temp-pic="${idx}" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/80 text-white flex items-center justify-center text-xs hover:bg-crimson">×</button>
+    </div>
+  `).join('');
+}
+
+function openAccountForm(accountId = null, presetGameId = null) {
+  const select = document.getElementById('accGameSelect');
+  select.innerHTML = state.games.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
+
+  if (accountId) {
+    const acc = state.accounts.find(a => a.id === accountId);
+    if (!acc) return;
+    document.getElementById('accountFormTitle').textContent = `Edit Account #${acc.id}`;
+    document.getElementById('accEditId').value = acc.id;
+    select.value = acc.gameId;
+    document.getElementById('accTitleInput').value = acc.title;
+    document.getElementById('accPriceInput').value = acc.price;
+    document.getElementById('accRankInput').value = acc.rank;
+    document.getElementById('accStatusInput').value = acc.status || 'Available';
+    document.getElementById('accTagsInput').value = (acc.tags || []).join(', ');
+    tempAccountImages = [...(acc.images || [])];
+  } else {
+    document.getElementById('accountFormTitle').textContent = 'Add New Account (Pick Pics)';
+    document.getElementById('accEditId').value = '';
+    document.getElementById('accountForm').reset();
+    if (presetGameId) select.value = presetGameId;
+    tempAccountImages = [];
+  }
+
+  renderAccountPicsPreview();
+  document.getElementById('accountFormModal').classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+}
+
+function openGameForm(gameId = null) {
+  if (gameId) {
+    const g = state.games.find(x => x.id === gameId);
+    if (!g) return;
+    document.getElementById('gameFormTitle').textContent = `Edit ${g.name}`;
+    document.getElementById('gameEditId').value = g.id;
+    document.getElementById('gameNameInput').value = g.name;
+    document.getElementById('gameCategoryInput').value = g.category;
+    document.getElementById('gamePlatformInput').value = g.platform || '';
+    document.getElementById('gameTaglineInput').value = g.tagline || '';
+    tempGameCover = g.cover;
+    document.getElementById('gameCoverPreviewImg').src = g.cover;
+    document.getElementById('gameCoverPreviewWrap').classList.remove('hidden');
+  } else {
+    document.getElementById('gameFormTitle').textContent = 'Add New Game';
+    document.getElementById('gameEditId').value = '';
+    document.getElementById('gameForm').reset();
+    tempGameCover = '';
+    document.getElementById('gameCoverPreviewWrap').classList.add('hidden');
+  }
+  document.getElementById('gameFormModal').classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Fallback for owner avatar if profile.jpg is not present yet
+  const avatar = document.getElementById('ownerAvatarNav');
+  avatar.addEventListener('error', () => {
+    avatar.src = DEFAULT_COVERS.dc25;
+  }, { once: true });
+
+  renderHub();
+
+  document.getElementById('brandHomeBtn').addEventListener('click', openHubView);
+  document.getElementById('backToGamesBtn').addEventListener('click', openHubView);
+
+  document.getElementById('globalSearchInput').addEventListener('input', renderHub);
+  document.getElementById('accountSearchInput').addEventListener('input', renderGameAccounts);
+  document.getElementById('accountStatusFilter').addEventListener('change', renderGameAccounts);
+  document.getElementById('accountSortSelect').addEventListener('change', renderGameAccounts);
+
+  document.getElementById('addGameBtnHero').addEventListener('click', () => openGameForm(null));
+  document.getElementById('addAccountQuickBtn').addEventListener('click', () => openAccountForm(null, state.games[0]?.id));
+  document.getElementById('addAccountInGameBtn').addEventListener('click', () => openAccountForm(null, selectedGameId));
+  document.getElementById('emptyAddAccountBtn').addEventListener('click', () => openAccountForm(null, selectedGameId));
+  document.getElementById('editCurrentGameBtn').addEventListener('click', () => openGameForm(selectedGameId));
+
+  document.getElementById('openSettingsBtn').addEventListener('click', () => {
+    document.getElementById('settingStoreName').value = state.settings.storeName;
+    document.getElementById('settingOwnerName').value = state.settings.ownerName;
+    document.getElementById('settingWhatsapp').value = state.settings.whatsapp;
+    document.getElementById('settingsModal').classList.remove('hidden');
+  });
+
+  document.getElementById('lightboxCloseBtn').addEventListener('click', closeLightbox);
+  document.getElementById('lightboxPrevBtn').addEventListener('click', () => {
+    lightboxIndex = (lightboxIndex - 1 + lightboxImages.length) % lightboxImages.length;
+    updateLightboxView();
+  });
+  document.getElementById('lightboxNextBtn').addEventListener('click', () => {
+    lightboxIndex = (lightboxIndex + 1) % lightboxImages.length;
+    updateLightboxView();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (document.getElementById('lightboxModal').classList.contains('hidden')) return;
+    if (e.key === 'Escape') closeLightbox();
+    if (e.key === 'ArrowLeft') document.getElementById('lightboxPrevBtn').click();
+    if (e.key === 'ArrowRight') document.getElementById('lightboxNextBtn').click();
+  });
+
+  document.body.addEventListener('click', (e) => {
+    const catBtn = e.target.closest('[data-cat]');
+    if (catBtn) {
+      activeCategory = catBtn.dataset.cat;
+      renderHub();
+      return;
+    }
+
+    const gameCard = e.target.closest('[data-open-game]');
+    if (gameCard) {
+      openGameView(gameCard.dataset.openGame);
+      return;
+    }
+
+    const lbBtn = e.target.closest('[data-lightbox-acc]');
+    if (lbBtn) {
+      openLightbox(lbBtn.dataset.lightboxAcc, Number(lbBtn.dataset.lightboxIdx) || 0);
+      return;
+    }
+
+    const editAccBtn = e.target.closest('[data-edit-account]');
+    if (editAccBtn) {
+      openAccountForm(editAccBtn.dataset.editAccount);
+      return;
+    }
+
+    const delAccBtn = e.target.closest('[data-delete-account]');
+    if (delAccBtn) {
+      const accId = delAccBtn.dataset.deleteAccount;
+      openConfirm('Delete Account', `Remove account #${accId} from your store?`, () => {
+        state.accounts = state.accounts.filter(a => a.id !== accId);
+        saveState();
+        renderGameAccounts();
+        showToast('Account deleted');
+      });
+      return;
+    }
+
+    const removePicBtn = e.target.closest('[data-remove-temp-pic]');
+    if (removePicBtn) {
+      tempAccountImages.splice(Number(removePicBtn.dataset.removeTempPic), 1);
+      renderAccountPicsPreview();
+      return;
+    }
+
+    const closeModalBtn = e.target.closest('[data-close-modal]');
+    if (closeModalBtn) {
+      document.getElementById(closeModalBtn.dataset.closeModal).classList.add('hidden');
+    }
+  });
+
+  document.getElementById('accPicsInput').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    for (const file of files) {
+      try {
+        const dataUrl = await compressImageFile(file);
+        tempAccountImages.push(dataUrl);
+      } catch (err) {
+        showToast('Could not read one of the selected images.', 'error');
+      }
+    }
+    renderAccountPicsPreview();
+    e.target.value = '';
+    showToast(`${files.length} pic(s) loaded from storage!`);
+  });
+
+  document.getElementById('gameCoverInput').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      tempGameCover = await compressImageFile(file, 1000, 0.8);
+      document.getElementById('gameCoverPreviewImg').src = tempGameCover;
+      document.getElementById('gameCoverPreviewWrap').classList.remove('hidden');
+      showToast('Cover image loaded!');
+    } catch (err) {
+      showToast('Failed to load cover image.', 'error');
+    }
+    e.target.value = '';
+  });
+
+  document.getElementById('accountForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const editId = document.getElementById('accEditId').value;
+    const gameId = document.getElementById('accGameSelect').value;
+    const game = state.games.find(g => g.id === gameId);
+    const title = document.getElementById('accTitleInput').value.trim();
+    const price = Number(document.getElementById('accPriceInput').value) || 0;
+    const rank = document.getElementById('accRankInput').value.trim();
+    const status = document.getElementById('accStatusInput').value;
+    const tags = document.getElementById('accTagsInput').value.split(',').map(s => s.trim()).filter(Boolean);
+    const images = tempAccountImages.length ? [...tempAccountImages] : [game ? game.cover : DEFAULT_COVERS.dc25];
+
+    if (editId) {
+      const idx = state.accounts.findIndex(a => a.id === editId);
+      if (idx !== -1) {
+        state.accounts[idx] = { ...state.accounts[idx], gameId, title, price, rank, status, tags, images };
+      }
+      showToast('Account updated!');
+    } else {
+      const prefix = gameId.toUpperCase().slice(0, 4);
+      const newId = `${prefix}-${Math.floor(100 + Math.random() * 900)}`;
+      state.accounts.unshift({ id: newId, gameId, title, price, rank, status, tags, images });
+      showToast('New account added!');
+    }
+
+    saveState();
+    document.getElementById('accountFormModal').classList.add('hidden');
+    if (currentView === 'game' && selectedGameId === gameId) renderGameAccounts();
+    else openGameView(gameId);
+  });
+
+  document.getElementById('gameForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const editId = document.getElementById('gameEditId').value;
+    const name = document.getElementById('gameNameInput').value.trim();
+    const category = document.getElementById('gameCategoryInput').value;
+    const platform = document.getElementById('gamePlatformInput').value.trim() || 'Android / iOS';
+    const tagline = document.getElementById('gameTaglineInput').value.trim();
+    const cover = tempGameCover || DEFAULT_COVERS.dc25;
+
+    if (editId) {
+      const idx = state.games.findIndex(g => g.id === editId);
+      if (idx !== -1) {
+        state.games[idx] = { ...state.games[idx], name, category, platform, tagline, cover };
+      }
+      showToast('Game updated!');
+    } else {
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'game';
+      const uniqueId = state.games.some(g => g.id === slug) ? `${slug}-${Date.now().toString().slice(-4)}` : slug;
+      state.games.push({ id: uniqueId, name, category, platform, tagline, cover });
+      showToast(`${name} added!`);
+    }
+
+    saveState();
+    document.getElementById('gameFormModal').classList.add('hidden');
+    if (currentView === 'game') renderGameAccounts();
+    else renderHub();
+  });
+
+  document.getElementById('settingsForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    state.settings.storeName = document.getElementById('settingStoreName').value.trim() || 'Game Accounts Marketplace';
+    state.settings.ownerName = document.getElementById('settingOwnerName').value.trim() || 'Ayaz Aatish';
+    state.settings.whatsapp = document.getElementById('settingWhatsapp').value.trim() || '+923268878899';
+    saveState();
+    syncBranding();
+    if (currentView === 'game') renderGameAccounts();
+    document.getElementById('settingsModal').classList.add('hidden');
+    showToast('Store settings saved!');
+  });
+
+  document.getElementById('resetDemoDataBtn').addEventListener('click', () => {
+    openConfirm('Reset Store Data', 'Restore all default games and accounts?', () => {
+      state = getDefaultState();
+      saveState();
+      document.getElementById('settingsModal').classList.add('hidden');
+      openHubView();
+      showToast('Store reset to defaults');
+    });
+  });
+
+  document.getElementById('confirmCancelBtn').addEventListener('click', () => {
+    document.getElementById('confirmModal').classList.add('hidden');
+    confirmCallback = null;
+  });
+
+  document.getElementById('confirmOkBtn').addEventListener('click', () => {
+    document.getElementById('confirmModal').classList.add('hidden');
+    if (typeof confirmCallback === 'function') confirmCallback();
+    confirmCallback = null;
+  });
+});

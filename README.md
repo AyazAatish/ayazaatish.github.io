@@ -1,45 +1,27 @@
-# Aatish Gaming — Game Accounts Marketplace Pro
+# Game Accounts Marketplace — Ayaz Aatish
 
-A responsive static storefront with a browser-based admin dashboard.
+Modern, mobile-friendly game accounts storefront built for **GitHub Pages** with:
+- **Multi-Game Hub**: Showcases Dream Cricket 25, PUBG Mobile, Free Fire, Valorant, Call of Duty: Mobile, and Clash of Clans. Click any game to open its accounts.
+- **8-Screenshot Grid & Lightbox**: Full-screen image viewer with keyboard & arrow navigation.
+- **Pick Pics from Storage**: Upload screenshots directly from your phone or PC to add new games or accounts (saved in browser `localStorage`).
+- **Direct WhatsApp Ordering**: Pre-filled order messages sent to `+923268878899`.
 
-## Features
-- Editable store/owner profile, WhatsApp, currency and hero description.
-- Add, edit and delete games and account listings.
-- Game detail pages, categories, search, account status and price sorting.
-- Multiple screenshots, detail gallery and full-screen lightbox.
-- WhatsApp order links.
-- JSON export/import backup.
-- Responsive mobile and desktop UI.
-- No build step or server required.
-
-## Run
-Open `index.html` in a modern browser, or publish the folder to GitHub Pages / any static host.
-
-## Image folders
-Place manually managed images using this convention:
-
+## Folder Structure
 ```text
-images/
-  profile/
-    avatar.jpg
-  games/
-    pubg-mobile/
-      cover.jpg
-      account1/
-        1.jpg
-        2.jpg
-    free-fire/
-      cover.jpg
-      account1/
-        1.jpg
+game-accounts-marketplace/
+├── index.html
+├── css/
+│   └── styles.css
+├── js/
+│   ├── data.js          # Edit games, accounts, prices & WhatsApp number here
+│   └── app.js
+└── images/
+    ├── covers/          # Game cover images (included)
+    ├── profile.jpg      # Put your profile picture here
+    └── acc1-img1.jpg    # Put your Dream Cricket 25 screenshots here (acc1-img1.jpg .. acc5-img8.jpg)
 ```
 
-The sample data references these paths. If an image is missing, the layout remains usable; add your own images using the same names or edit the game/account in Admin.
-
-**Browser upload behaviour:** Images uploaded in the Admin dashboard are compressed and saved as data inside that browser's local storage. A static GitHub Pages site cannot write files into its deployed `images/` directory. Use Export backup to preserve browser-uploaded images and Import backup to restore them on another browser/device. For a multi-device shared admin with server-side image folders, a backend/API and authentication are required.
-
-## Admin
-Tap the gear icon in the header. Profile, Games, Accounts and Backup & Data tabs are available. This starter has no login/authentication; do not treat the admin dashboard as secure against public visitors. Add server-side authentication before using it as a production public admin panel.
-
-## Update installer
-Extract the ZIP. Run `INSTALL_UPDATE.bat`, enter the existing website folder path, and confirm. It creates a timestamped backup of the target folder, then replaces its contents with this package. Do not point it at a drive root or a folder containing unrelated files.
+## Deploy to GitHub Pages
+1. Upload this entire folder to a GitHub repository.
+2. Put your `profile.jpg` and account screenshots (`acc1-img1.jpg` through `acc5-img8.jpg`) inside the `images/` folder.
+3. Go to **Settings → Pages → Deploy from branch (`main` / `root`)** and save.

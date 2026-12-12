@@ -1,19 +1,33 @@
-const DEFAULT_DATA = {
-  settings:{storeName:"AATISH GAMING",ownerName:"Ayaz Aatish",whatsapp:"+923268878899",currency:"PKR",description:"Explore handpicked gaming accounts, inspect every detail and connect directly with the seller.",avatar:"images/profile/avatar.jpg",logo:""},
-  games:[
-    {id:"pubg-mobile",name:"PUBG Mobile",category:"Battle Royale",platform:"Android / iOS",label:"ELITE COLLECTION",description:"Rare outfits, upgradeable weapons and high-tier ranked accounts.",cover:"images/games/pubg-mobile/cover.jpg"},
-    {id:"free-fire",name:"Free Fire",category:"Battle Royale",platform:"Android / iOS",label:"POPULAR",description:"Evo guns, rare bundles and competitive-level accounts.",cover:"images/games/free-fire/cover.jpg"},
-    {id:"dream-cricket-25",name:"Dream Cricket 25",category:"Sports",platform:"Android / iOS",label:"SPORTS",description:"High team ratings, rare jerseys, coins and gems.",cover:"images/games/dream-cricket-25/cover.jpg"},
-    {id:"valorant",name:"Valorant",category:"Tactical FPS",platform:"PC",label:"PC GAMING",description:"Competitive ranks, premium skins and collections.",cover:"images/games/valorant/cover.jpg"},
-    {id:"call-of-duty-mobile",name:"Call of Duty: Mobile",category:"Tactical FPS",platform:"Android / iOS",label:"FEATURED",description:"Mythic weapons, legendary operators and ranked accounts.",cover:"images/games/call-of-duty-mobile/cover.jpg"},
-    {id:"clash-of-clans",name:"Clash of Clans",category:"Strategy",platform:"Android / iOS",label:"STRATEGY",description:"Developed villages, high town halls and rare items.",cover:"images/games/clash-of-clans/cover.jpg"}
-  ],
-  accounts:[
-    {id:"PUBG-001",gameId:"pubg-mobile",title:"Poseidon X-Suit • Glacier Collection",price:24500,rank:"Ace Dominator • Level 79",status:"Available",featured:true,tags:["M416 Glacier","Poseidon X-Suit","68 Mythics","Full access"],description:"Premium collection with rare cosmetics. Contact the seller for complete details.",images:["images/games/pubg-mobile/account1/1.jpg","images/games/pubg-mobile/account1/2.jpg"]},
-    {id:"FF-001",gameId:"free-fire",title:"Red Criminal + Draco AK Max",price:16500,rank:"Grandmaster • Level 76",status:"Available",featured:true,tags:["Red Criminal","Draco AK Max","MP40 Cobra","5 Evo Guns"],description:"Rare bundle and weapon collection.",images:["images/games/free-fire/account1/1.jpg"]},
-    {id:"DC-001",gameId:"dream-cricket-25",title:"Dream Cricket Team • SAR 102",price:10000,rank:"Team SAR: 102",status:"Available",featured:false,tags:["80+ Players","8+ Jerseys","15,000+ Coins","25+ Gems"],description:"Strong cricket team with a collection of players and jerseys.",images:["images/games/dream-cricket-25/account1/1.jpg"]},
-    {id:"VAL-001",gameId:"valorant",title:"Immortal Collection • Premium Skins",price:29000,rank:"Immortal • Level 210",status:"Available",featured:true,tags:["Kuronami Bundle","Champions","Reaver Vandal","Full access"],description:"Premium Valorant collection. Ask for the full inventory.",images:["images/games/valorant/account1/1.jpg"]},
-    {id:"COD-001",gameId:"call-of-duty-mobile",title:"Mythic Weapons Collection",price:22000,rank:"Legendary MP/BR • Level 350",status:"Available",featured:false,tags:["Mythic Krig 6","Mythic Kilo 141","Legendary Ghost"],description:"Mythic weapon and operator collection.",images:["images/games/call-of-duty-mobile/account1/1.jpg"]},
-    {id:"COC-001",gameId:"clash-of-clans",title:"Town Hall 16 • Developed Village",price:17500,rank:"TH16 • Level 242",status:"Available",featured:false,tags:["Max Heroes","6 Builders","3,400 Gems","Rare obstacles"],description:"Developed village with strong progression.",images:["images/games/clash-of-clans/account1/1.jpg"]}
-  ]
+const DEFAULT_COVERS = {
+  wcc2: 'images/covers/wcc2.jpg',
+  wcc3: 'images/covers/wcc3.jpg',
+  hillclimb: 'images/covers/hillclimb.jpg',
+  dc25: 'images/covers/dream-cricket-25.jpg',
+  sachin: 'images/covers/sachin-saga.jpg',
+  pubg: 'images/covers/pubg-mobile.jpg'
 };
+
+function getDefaultState() {
+  return {
+    settings: {
+      storeName: 'Ayaz Aatish Marketplace',
+      ownerName: 'Ayaz Aatish',
+      whatsapp: '+923268878899'
+    },
+    games: [
+      { id: 'wcc2', name: 'World Cricket Championship 2', category: 'Sports', platform: 'Android / iOS', tagline: 'Legendary Players, Maxed Teams & Rare Kits', cover: DEFAULT_COVERS.wcc2 },
+      { id: 'wcc3', name: 'World Cricket Championship 3', category: 'Sports', platform: 'Android / iOS', tagline: 'Unlocked Shots, Premium Kits & High Stats', cover: DEFAULT_COVERS.wcc3 },
+      { id: 'hillclimb', name: 'Hill Climb Racing 2', category: 'Racing', platform: 'Android / iOS', tagline: 'Maxed Vehicles, High Adventure Rank', cover: DEFAULT_COVERS.hillclimb },
+      { id: 'dc25', name: 'Dream Cricket 25', category: 'Sports', platform: 'Android / iOS', tagline: 'High SAR Teams, Rare Jerseys', cover: DEFAULT_COVERS.dc25 },
+      { id: 'sachin', name: 'Sachin Saga Pro Cricket', category: 'Sports', platform: 'Android / iOS', tagline: 'Max Level, Legendary Bats', cover: DEFAULT_COVERS.sachin },
+      { id: 'pubg', name: 'PUBG Mobile', category: 'Battle Royale', platform: 'Android / iOS', tagline: 'Glacier M416, X-Suits & Conqueror IDs', cover: DEFAULT_COVERS.pubg }
+    ],
+    accounts: [
+      { id: 'WCC2-01', gameId: 'wcc2', title: 'WCC2 Ultimate Legend Account', price: 4500, rank: 'Level 85', status: 'Available', tags: ['All Legendary Players', 'Maxed Team Stats', '50k+ Coins'], images: ['images/acc-wcc2-1.jpg'] },
+      { id: 'WCC3-01', gameId: 'wcc3', title: 'WCC3 Pro Batsman Edition', price: 8500, rank: 'Level 100', status: 'Available', tags: ['All Shots Unlocked', 'Premium Stadiums', 'High Stats'], images: ['images/acc-wcc3-1.jpg'] },
+      { id: 'HCR2-01', gameId: 'hillclimb', title: 'Hill Climb 2 Maxed Garage', price: 3500, rank: 'Rank 120', status: 'Available', tags: ['15+ Maxed Vehicles', 'Legendary Skins', 'Millions of Coins'], images: ['images/acc-hcr2-1.jpg'] },
+      { id: 'DC25-01', gameId: 'dc25', title: 'Dream Cricket 25 High SAR', price: 10000, rank: 'Team SAR: 102', status: 'Available', tags: ['80+ Players', '8+ Jerseys', '15,000+ Coins'], images: ['images/acc-dc25-1.jpg'] },
+      { id: 'SACHIN-01', gameId: 'sachin', title: 'Sachin Saga Maxed Profile', price: 2500, rank: 'Level 60', status: 'Available', tags: ['All Legendary Bats', 'Max Level Sachin'], images: ['images/acc-sachin-1.jpg'] }
+    ]
+  };
+}
