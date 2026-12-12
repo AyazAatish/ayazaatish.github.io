@@ -1,3 +1,0 @@
-Put your real images in this folder.
-Example: games/pubg-mobile/cover.jpg and games/pubg-mobile/account1/1.jpg
-The sample site data references these paths.
