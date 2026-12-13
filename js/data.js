@@ -17,7 +17,7 @@ function getDefaultState() {
       email: 'ayazaatish.aa@gmail.com',
       hours: '10:00 AM - 2:00 AM (PKT)',
       address: 'Peshawar, Khyber Pakhtunkhwa, Pakistan',
-      description: 'Welcome! I'm Ayaz Aatish, your trusted source for verified gaming accounts and in-game currencies. Shop Dream Cricket, HCR2, WCC3, WCC2, WCC4, RC20, and Sachin Saga Pro—including maxed IDs, coins, platinum, gems, and diamonds—with original email access, instant delivery, and safe handover.',
+      description: 'Welcome! I\'m Ayaz Aatish, your trusted source for verified gaming accounts and in-game currencies. Shop Dream Cricket, HCR2, WCC3, WCC2, WCC4, RC20, and Sachin Saga Pro—including maxed IDs, coins, platinum, gems, and diamonds—with original email access, instant delivery, and safe handover.',
       profilePic: 'images/profile/profile.jpg'
     },
     games: [

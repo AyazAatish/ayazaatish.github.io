@@ -295,7 +295,7 @@ function syncBranding() {
   const email = state.settings.email || 'ayazaatish.aa@gmail.com';
   const hours = state.settings.hours || '10:00 AM - 2:00 AM (PKT)';
   const address = state.settings.address || 'Peshawar, Khyber Pakhtunkhwa, Pakistan';
-  const description = state.settings.description || 'Welcome! I'm Ayaz Aatish, your trusted source for verified gaming accounts and in-game currencies. Shop Dream Cricket, HCR2, WCC3, WCC2, WCC4, RC20, and Sachin Saga Pro—including maxed IDs, coins, platinum, gems, and diamonds—with original email access, instant delivery, and safe handover.';
+  const description = state.settings.description || 'Welcome! I\'m Ayaz Aatish, your trusted source for verified gaming accounts and in-game currencies. Shop Dream Cricket, HCR2, WCC3, WCC2, WCC4, RC20, and Sachin Saga Pro—including maxed IDs, coins, platinum, gems, and diamonds—with original email access, instant delivery, and safe handover.';
   const waLink = `https://wa.me/${cleanPhoneDigits(phone)}`;
 
   const setTxt = (id, val) => {
@@ -1313,6 +1313,18 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   document.getElementById('secretAdminTrigger').addEventListener('click', openAdminLogin);
+  let avatarTapCount = 0;
+  let avatarTapTimer = null;
+  document.getElementById('brandHomeBtn').addEventListener('click', () => {
+    avatarTapCount++;
+    clearTimeout(avatarTapTimer);
+    if (avatarTapCount >= 5) {
+      avatarTapCount = 0;
+      openAdminLogin();
+    } else {
+      avatarTapTimer = setTimeout(() => { avatarTapCount = 0; }, 1200);
+    }
+  });
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a') {
       e.preventDefault();
