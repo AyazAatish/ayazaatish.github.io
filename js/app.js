@@ -1274,6 +1274,8 @@ function closeLightbox() {
 }
 
 function renderAccountPicsPreview() {
+  const toolbar = document.getElementById('accPicsToolbar');
+  if (toolbar) toolbar.classList.toggle('hidden', tempAccountImages.length === 0);
   document.getElementById('accPicsPreview').innerHTML = tempAccountImages.map((src, idx) => `
     <div class="relative rounded-xl overflow-hidden border-2 ${idx === 0 ? 'border-pink-500 shadow-md' : 'border-pink-200'} aspect-square bg-white group">
       <img src="${escapeHtml(src)}" alt="Pic ${idx + 1}" class="w-full h-full object-cover" />
@@ -1941,9 +1943,27 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  document.getElementById('reversePicsOrderBtn').addEventListener('click', () => {
+    if (tempAccountImages.length > 1) {
+      tempAccountImages.reverse();
+      renderAccountPicsPreview();
+      showToast('Image order reversed!');
+    }
+  });
+
+  document.getElementById('clearAllPicsBtn').addEventListener('click', () => {
+    tempAccountImages = [];
+    renderAccountPicsPreview();
+    showToast('Cleared selected images', 'info');
+  });
+
   document.getElementById('accPicsInput').addEventListener('change', async (e) => {
-    const files = Array.from(e.target.files || []);
+    let files = Array.from(e.target.files || []);
     if (!files.length) return;
+    // Android Photo Picker often returns multi-selected files in reverse order
+    if (files.length > 1 && /Android/i.test(navigator.userAgent)) {
+      files = files.reverse();
+    }
     for (const file of files) {
       try {
         const dataUrl = await compressImageFile(file);

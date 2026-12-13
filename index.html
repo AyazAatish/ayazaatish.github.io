@@ -29,7 +29,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="sitemap" type="application/xml" title="Sitemap" href="sitemap.xml" />
-  <link rel="stylesheet" href="css/styles.css?v=6" />
+  <link rel="stylesheet" href="css/styles.css?v=7" />
 </head>
 <body class="min-h-screen flex flex-col selection:bg-pink-500 selection:text-white">
 
@@ -499,7 +499,14 @@
             <span class="text-sm font-semibold text-slate-700">Pick photos from storage</span>
           </label>
           <input id="accPicsInput" type="file" accept="image/*" multiple class="hidden" />
-          <div id="accPicsPreview" class="grid grid-cols-4 gap-2 mt-3"></div>
+          <div id="accPicsToolbar" class="hidden flex items-center justify-between gap-2 mt-3">
+            <span class="text-[11px] font-semibold text-slate-500">Tap ★ Cover to set #1, or reverse order:</span>
+            <div class="flex items-center gap-1.5">
+              <button id="reversePicsOrderBtn" type="button" class="px-2.5 py-1 rounded-lg bg-pink-50 hover:bg-pink-100 border border-pink-200 text-pink-700 text-[11px] font-bold">⇄ Reverse Order</button>
+              <button id="clearAllPicsBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-bold">Clear</button>
+            </div>
+          </div>
+          <div id="accPicsPreview" class="grid grid-cols-4 gap-2 mt-2"></div>
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-600 mb-1">Account Title *</label>
@@ -792,7 +799,7 @@
 
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <script src="js/data.js?v=6"></script>
-  <script src="js/app.js?v=6"></script>
+  <script src="js/data.js?v=7"></script>
+  <script src="js/app.js?v=7"></script>
 </body>
 </html>
