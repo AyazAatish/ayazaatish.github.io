@@ -658,7 +658,7 @@ function renderAccountCardHtml(acc, compact = false) {
         </div>
         <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
           <div>
-            <h4 class="font-extrabold text-slate-800 text-sm sm:text-base line-clamp-1 cursor-pointer hover:text-pink-600" data-view-account="${escapeHtml(acc.id)}">${escapeHtml(acc.title)}</h4>
+            <h4 class="font-extrabold text-slate-800 text-sm sm:text-base line-clamp-2 leading-snug cursor-pointer hover:text-pink-600" data-view-account="${escapeHtml(acc.id)}">${escapeHtml(acc.title)}</h4>
             <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(acc.rank)}</p>
           </div>
           <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-pink-100">
@@ -682,23 +682,25 @@ function renderAccountCardHtml(acc, compact = false) {
   return `
     <article class="rounded-3xl bg-white border border-pink-100 p-5 sm:p-6 card-glow flex flex-col justify-between space-y-4 shadow-sm">
       <div class="space-y-4">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
               <span class="px-2 py-0.5 rounded-md bg-pink-50 text-pink-600 font-mono text-[11px] font-bold border border-pink-100">#${escapeHtml(acc.id)}</span>
               <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${isSold ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-white'}">${escapeHtml(acc.status)}</span>
               <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-semibold">${escapeHtml(acc.rank)}</span>
             </div>
-            <h3 data-view-account="${escapeHtml(acc.id)}" class="cursor-pointer text-lg sm:text-xl font-extrabold text-slate-800 hover:text-pink-600 transition-colors">${escapeHtml(acc.title)}</h3>
-            ${currentView === 'all' ? `<span class="text-xs font-semibold text-pink-500">${escapeHtml(gameName)}</span>` : ''}
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" data-toggle-wishlist="${escapeHtml(acc.id)}" class="w-8 h-8 rounded-xl bg-pink-50 hover:bg-pink-100 border border-pink-100 flex items-center justify-center transition-colors" title="Save to Wishlist">
+                <i data-lucide="heart" class="w-4 h-4 ${isSaved ? 'fill-pink-500 text-pink-500' : 'text-slate-500'}"></i>
+              </button>
+              <span class="px-3 py-1 rounded-full bg-pink-50 border border-pink-200 text-pink-600 font-black text-sm sm:text-base inline-block whitespace-nowrap">
+                ${formatAccountPrice(acc, true)}
+              </span>
+            </div>
           </div>
-          <div class="flex items-center gap-2">
-            <button type="button" data-toggle-wishlist="${escapeHtml(acc.id)}" class="w-9 h-9 rounded-xl bg-pink-50 hover:bg-pink-100 border border-pink-100 flex items-center justify-center transition-colors" title="Save to Wishlist">
-              <i data-lucide="heart" class="w-4 h-4 ${isSaved ? 'fill-pink-500 text-pink-500' : 'text-slate-500'}"></i>
-            </button>
-            <span class="px-3.5 py-1.5 rounded-full bg-pink-50 border border-pink-200 text-pink-600 font-black text-base inline-block">
-              ${formatAccountPrice(acc, true)}
-            </span>
+          <div>
+            <h3 data-view-account="${escapeHtml(acc.id)}" class="cursor-pointer text-lg sm:text-xl font-extrabold text-slate-800 hover:text-pink-600 transition-colors leading-snug">${escapeHtml(acc.title)}</h3>
+            ${currentView === 'all' ? `<span class="text-xs font-semibold text-pink-500">${escapeHtml(gameName)}</span>` : ''}
           </div>
         </div>
 
@@ -893,20 +895,20 @@ function openAccountDetailModal(accountId) {
   const body = document.getElementById('accountDetailBody');
   body.innerHTML = `
     <div class="space-y-5">
-      <div class="flex flex-wrap items-start justify-between gap-3 pr-8">
-        <div>
-          <div class="flex flex-wrap items-center gap-2 mb-1.5">
+      <div class="space-y-3 pr-8">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <span class="px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-700 text-xs font-bold">${escapeHtml(gameName)}</span>
             <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-mono text-xs font-bold">#${escapeHtml(acc.id)}</span>
             <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold ${isSold ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-white'}">${escapeHtml(acc.status)}</span>
           </div>
-          <h2 class="text-2xl font-black text-slate-800">${escapeHtml(acc.title)}</h2>
-          <p class="text-xs font-semibold text-slate-500 mt-1">Rank / Level: <strong class="text-slate-700">${escapeHtml(acc.rank)}</strong></p>
-        </div>
-        <div class="text-right">
-          <div class="px-4 py-2 rounded-2xl bg-pink-50 border border-pink-200 text-pink-600 font-black text-xl">
+          <div class="px-3.5 py-1.5 rounded-2xl bg-pink-50 border border-pink-200 text-pink-600 font-black text-base sm:text-xl whitespace-nowrap">
             ${formatAccountPrice(acc, true)}
           </div>
+        </div>
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-slate-800 leading-snug">${escapeHtml(acc.title)}</h2>
+          <p class="text-xs font-semibold text-slate-500 mt-1">Rank / Level: <strong class="text-slate-700">${escapeHtml(acc.rank)}</strong></p>
         </div>
       </div>
 
