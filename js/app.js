@@ -479,7 +479,8 @@ function renderHub() {
 function renderFeaturedAccounts() {
   const container = document.getElementById('featuredAccountsGrid');
   if (!container) return;
-  const featured = state.accounts.filter(a => a.status === 'Available').slice(0, 4);
+  const starred = state.accounts.filter(a => a.status === 'Available' && a.featured);
+  const featured = starred.length ? starred : state.accounts.filter(a => a.status === 'Available').slice(0, 4);
   if (!featured.length) {
     container.innerHTML = '';
     return;
@@ -644,16 +645,25 @@ function renderAccountCardHtml(acc, compact = false) {
           `).join('')}
         </div>
 
-        <!-- Screenshot Grid (up to 8 thumbnails) -->
-        <div class="grid grid-cols-4 gap-2">
-          ${pics.slice(0, 8).map((src, idx) => `
-            <button type="button" data-lightbox-acc="${escapeHtml(acc.id)}" data-lightbox-idx="${idx}" class="relative aspect-square rounded-xl overflow-hidden border border-pink-100 hover:border-pink-400 bg-pink-50 group focus:outline-none">
-              <img src="${escapeHtml(src)}" data-fallback="${escapeHtml(fallbackCover)}" alt="${escapeHtml(acc.title)} Pic ${idx + 1}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-              <span class="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
-                <i data-lucide="zoom-in" class="w-4 h-4 text-white opacity-0 group-hover:opacity-100 transition-opacity"></i>
-              </span>
-            </button>
-          `).join('')}
+        <!-- Cover Screenshot + Thumbnail Strip -->
+        <div class="space-y-2">
+          <button type="button" data-lightbox-acc="${escapeHtml(acc.id)}" data-lightbox-idx="0" class="relative w-full aspect-[16/9] rounded-2xl overflow-hidden border border-pink-100 hover:border-pink-400 bg-pink-50 group block focus:outline-none">
+            <img src="${escapeHtml(pics[0])}" data-fallback="${escapeHtml(fallbackCover)}" alt="${escapeHtml(acc.title)} Cover" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+            <div class="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent"></div>
+            ${acc.featured ? '<span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[10px] font-black shadow">★ Featured</span>' : ''}
+            <span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/60 text-white text-[10px] font-bold flex items-center gap-1">
+              <i data-lucide="images" class="w-3 h-3"></i> ${pics.length} Pic${pics.length === 1 ? '' : 's'}
+            </span>
+          </button>
+          ${pics.length > 1 ? `
+            <div class="grid grid-cols-4 gap-2">
+              ${pics.slice(1, 5).map((src, i) => `
+                <button type="button" data-lightbox-acc="${escapeHtml(acc.id)}" data-lightbox-idx="${i + 1}" class="relative aspect-square rounded-xl overflow-hidden border border-pink-100 hover:border-pink-400 bg-pink-50 group focus:outline-none">
+                  <img src="${escapeHtml(src)}" data-fallback="${escapeHtml(fallbackCover)}" alt="${escapeHtml(acc.title)} Pic ${i + 2}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                </button>
+              `).join('')}
+            </div>
+          ` : ''}
         </div>
       </div>
 
@@ -677,6 +687,9 @@ function renderAccountCardHtml(acc, compact = false) {
         </a>
         <button type="button" data-view-account="${escapeHtml(acc.id)}" class="px-3.5 py-3 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-600 text-xs font-bold transition-colors">
           Details
+        </button>
+        <button type="button" data-toggle-featured="${escapeHtml(acc.id)}" title="${acc.featured ? 'Unfeature from Home' : 'Feature on Home'}" class="admin-only p-3 rounded-xl ${acc.featured ? 'bg-amber-400 text-slate-900' : 'bg-amber-50 hover:bg-amber-100 text-amber-600'} transition-colors">
+          <i data-lucide="star" class="w-4 h-4 ${acc.featured ? 'fill-slate-900' : ''}"></i>
         </button>
         <button type="button" data-toggle-sold="${escapeHtml(acc.id)}" title="Toggle Sold / Available" class="admin-only p-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-600 transition-colors">
           <i data-lucide="refresh-cw" class="w-4 h-4"></i>
@@ -1079,9 +1092,17 @@ function closeLightbox() {
 
 function renderAccountPicsPreview() {
   document.getElementById('accPicsPreview').innerHTML = tempAccountImages.map((src, idx) => `
-    <div class="relative rounded-xl overflow-hidden border border-pink-200 aspect-square bg-white">
+    <div class="relative rounded-xl overflow-hidden border-2 ${idx === 0 ? 'border-pink-500 shadow-md' : 'border-pink-200'} aspect-square bg-white group">
       <img src="${escapeHtml(src)}" alt="Pic ${idx + 1}" class="w-full h-full object-cover" />
-      <button type="button" data-remove-temp-pic="${idx}" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/65 text-white flex items-center justify-center text-xs hover:bg-rose-600">×</button>
+      ${idx === 0
+        ? '<span class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-pink-600 text-white text-[9px] font-black tracking-wide">COVER</span>'
+        : `<button type="button" data-set-cover-pic="${idx}" title="Set as Cover" class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/65 hover:bg-pink-600 text-white text-[9px] font-bold">★ Cover</button>`
+      }
+      <button type="button" data-remove-temp-pic="${idx}" title="Remove" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/65 text-white flex items-center justify-center text-xs hover:bg-rose-600">×</button>
+      <div class="absolute bottom-1 left-1 right-1 flex justify-between pointer-events-auto">
+        ${idx > 0 ? `<button type="button" data-move-pic-left="${idx}" class="px-1.5 py-0.5 rounded bg-black/65 hover:bg-pink-600 text-white text-[10px] font-bold">←</button>` : '<span></span>'}
+        ${idx < tempAccountImages.length - 1 ? `<button type="button" data-move-pic-right="${idx}" class="px-1.5 py-0.5 rounded bg-black/65 hover:bg-pink-600 text-white text-[10px] font-bold">→</button>` : '<span></span>'}
+      </div>
     </div>
   `).join('');
 }
@@ -1104,6 +1125,7 @@ function openAccountForm(accountId = null, presetGameId = null) {
     document.getElementById('accPriceUsdInput').value = p.USDT ?? p.USD ?? '';
     document.getElementById('accRankInput').value = acc.rank;
     document.getElementById('accStatusInput').value = acc.status || 'Available';
+    document.getElementById('accFeaturedInput').checked = Boolean(acc.featured);
     document.getElementById('accDescInput').value = acc.description || '';
     document.getElementById('accTagsInput').value = (acc.tags || []).join(', ');
     tempAccountImages = [...(acc.images || [])];
@@ -1111,6 +1133,7 @@ function openAccountForm(accountId = null, presetGameId = null) {
     document.getElementById('accountFormTitle').textContent = 'Add New Account';
     document.getElementById('accEditId').value = '';
     document.getElementById('accountForm').reset();
+    document.getElementById('accFeaturedInput').checked = false;
     if (presetGameId) select.value = presetGameId;
     tempAccountImages = [];
   }
@@ -1482,6 +1505,50 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    const toggleFeatBtn = e.target.closest('[data-toggle-featured]');
+    if (toggleFeatBtn) {
+      const acc = state.accounts.find(a => a.id === toggleFeatBtn.dataset.toggleFeatured);
+      if (acc) {
+        acc.featured = !acc.featured;
+        saveState();
+        renderGameAccounts();
+        showToast(acc.featured ? 'Featured on Home Page!' : 'Removed from Featured', 'info');
+      }
+      return;
+    }
+
+    const setCoverBtn = e.target.closest('[data-set-cover-pic]');
+    if (setCoverBtn) {
+      const idx = Number(setCoverBtn.dataset.setCoverPic);
+      if (idx > 0 && idx < tempAccountImages.length) {
+        const [picked] = tempAccountImages.splice(idx, 1);
+        tempAccountImages.unshift(picked);
+        renderAccountPicsPreview();
+        showToast('Cover picture updated!');
+      }
+      return;
+    }
+
+    const moveLeftBtn = e.target.closest('[data-move-pic-left]');
+    if (moveLeftBtn) {
+      const idx = Number(moveLeftBtn.dataset.movePicLeft);
+      if (idx > 0 && idx < tempAccountImages.length) {
+        [tempAccountImages[idx - 1], tempAccountImages[idx]] = [tempAccountImages[idx], tempAccountImages[idx - 1]];
+        renderAccountPicsPreview();
+      }
+      return;
+    }
+
+    const moveRightBtn = e.target.closest('[data-move-pic-right]');
+    if (moveRightBtn) {
+      const idx = Number(moveRightBtn.dataset.movePicRight);
+      if (idx >= 0 && idx < tempAccountImages.length - 1) {
+        [tempAccountImages[idx], tempAccountImages[idx + 1]] = [tempAccountImages[idx + 1], tempAccountImages[idx]];
+        renderAccountPicsPreview();
+      }
+      return;
+    }
+
     const removePicBtn = e.target.closest('[data-remove-temp-pic]');
     if (removePicBtn) {
       tempAccountImages.splice(Number(removePicBtn.dataset.removeTempPic), 1);
@@ -1543,6 +1610,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     const rank = document.getElementById('accRankInput').value.trim();
     const status = document.getElementById('accStatusInput').value;
+    const featured = document.getElementById('accFeaturedInput').checked;
     const description = document.getElementById('accDescInput').value.trim();
     const tags = document.getElementById('accTagsInput').value.split(',').map(s => s.trim()).filter(Boolean);
     const images = tempAccountImages.length ? [...tempAccountImages] : [game ? game.cover : DEFAULT_COVERS.dc25];
@@ -1550,13 +1618,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (editId) {
       const idx = state.accounts.findIndex(a => a.id === editId);
       if (idx !== -1) {
-        state.accounts[idx] = { ...state.accounts[idx], gameId, title, price, prices, rank, status, description, tags, images };
+        state.accounts[idx] = { ...state.accounts[idx], gameId, title, price, prices, rank, status, featured, description, tags, images };
       }
       showToast('Account updated!');
     } else {
       const prefix = gameId.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'ACC';
       const newId = `${prefix}-${Math.floor(100 + Math.random() * 900)}`;
-      state.accounts.unshift({ id: newId, gameId, title, price, prices, rank, status, description, tags, images });
+      state.accounts.unshift({ id: newId, gameId, title, price, prices, rank, status, featured, description, tags, images });
       showToast('New account added!');
     }
 
