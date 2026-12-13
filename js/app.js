@@ -50,31 +50,89 @@ let lightboxImages = [];
 let lightboxIndex = 0;
 let lightboxTitle = '';
 
+const IDB_NAME = 'ayaz_marketplace_db';
+const IDB_STORE = 'store_state';
+
+function openStateDB() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error('No IndexedDB'));
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) {
+        db.createObjectStore(IDB_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbGetState() {
+  try {
+    const db = await openStateDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(STORAGE_KEY);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (e) {
+    return null;
+  }
+}
+
+async function idbSetState(data) {
+  const db = await openStateDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).put(data, STORAGE_KEY);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function normalizeParsedState(parsed) {
+  if (parsed && Array.isArray(parsed.games) && Array.isArray(parsed.accounts)) {
+    const defaults = getDefaultState();
+    return {
+      settings: { ...defaults.settings, ...(parsed.settings || {}) },
+      games: parsed.games,
+      accounts: parsed.accounts
+    };
+  }
+  return null;
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.games) && Array.isArray(parsed.accounts)) {
-        const defaults = getDefaultState();
-        return {
-          settings: { ...defaults.settings, ...(parsed.settings || {}) },
-          games: parsed.games,
-          accounts: parsed.accounts
-        };
-      }
+      const norm = normalizeParsedState(JSON.parse(raw));
+      if (norm) return norm;
     }
   } catch (e) {}
   return getDefaultState();
 }
 
-function saveState() {
+async function saveState() {
+  let savedToIdb = false;
+  try {
+    await idbSetState(state);
+    savedToIdb = true;
+  } catch (e) {}
+
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    updateStorageMeter();
   } catch (e) {
-    showToast('Storage almost full — use fewer or smaller images, or export a backup.', 'error');
+    // Clear stale localStorage if over 5MB quota; IndexedDB holds unlimited images
+    if (savedToIdb) {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+    } else {
+      showToast('Could not save to browser storage — please export a JSON backup.', 'error');
+    }
   }
+  updateStorageMeter();
 }
 
 function loadArray(key) {
@@ -376,9 +434,9 @@ function updateStorageMeter() {
   const el = document.getElementById('storageUsageText');
   if (!el) return;
   try {
-    const bytes = new Blob([localStorage.getItem(STORAGE_KEY) || '']).size;
-    const kb = (bytes / 1024).toFixed(1);
-    el.textContent = `${kb} KB used in browser storage`;
+    const bytes = new Blob([JSON.stringify(state)]).size;
+    const mb = bytes / (1024 * 1024);
+    el.textContent = mb >= 1 ? `${mb.toFixed(2)} MB stored (IndexedDB)` : `${(bytes / 1024).toFixed(1)} KB stored`;
   } catch (e) {
     el.textContent = '';
   }
@@ -1265,6 +1323,13 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   window.addEventListener('hashchange', handleHashRoute);
   handleHashRoute();
+  idbGetState().then(saved => {
+    const norm = normalizeParsedState(saved);
+    if (norm) {
+      state = norm;
+      handleHashRoute();
+    }
+  });
 
   document.getElementById('brandHomeBtn').addEventListener('click', () => openHubView(true));
   document.getElementById('backToGamesBtn').addEventListener('click', () => openHubView(true));
