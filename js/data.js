@@ -1,73 +1,126 @@
 const DEFAULT_COVERS = {
-  wcc2: 'images/covers/wcc2/cover.svg',
-  wcc3: 'images/covers/wcc3/cover.svg',
-  hillclimb: 'images/covers/hillclimb/cover.svg',
-  dc25: 'images/covers/dream-cricket-25/cover.svg',
-  sachin: 'images/covers/sachin-saga/cover.svg',
-  pubg: 'images/covers/pubg-mobile/cover.svg'
+  'dream-cricket': 'images/covers/dream-cricket/cover.svg',
+  'hcr2': 'images/covers/hcr2/cover.svg',
+  'wcc3': 'images/covers/wcc3/cover.svg',
+  'wcc2': 'images/covers/wcc2/cover.svg',
+  'wcc4': 'images/covers/wcc4/cover.svg',
+  'rc20': 'images/covers/rc20/cover.svg',
+  'sachin': 'images/covers/sachin-saga/cover.svg'
 };
 
 function getDefaultState() {
   return {
     settings: {
-      storeName: 'Ayaz Aatish Marketplace',
+      storeName: 'Game Accounts Marketplace',
       ownerName: 'Ayaz Aatish',
       whatsapp: '+923268878899',
       email: 'ayazaatish.aa@gmail.com',
       hours: '10:00 AM - 2:00 AM (PKT)',
+      address: 'Peshawar, Khyber Pakhtunkhwa, Pakistan',
+      description: 'We are selling Dream Cricket, HCR2, WCC3, WCC2, WCC4, RC20, SACHIN SAGA PRO games coins, platinum, gems, diamonds etc and accounts as well.',
       profilePic: 'images/profile/profile.jpg'
     },
     games: [
       {
-        id: 'wcc2',
-        name: 'World Cricket Championship 2',
+        id: 'dream-cricket',
+        name: 'Dream Cricket',
         category: 'Sports',
         platform: 'Android / iOS',
-        tagline: 'Legendary Players, Maxed Teams & Rare Kits',
-        cover: DEFAULT_COVERS.wcc2
+        tagline: 'Coins, Gems, High SAR Teams & Rare Jerseys',
+        cover: DEFAULT_COVERS['dream-cricket']
+      },
+      {
+        id: 'hcr2',
+        name: 'HCR2 (Hill Climb Racing 2)',
+        category: 'Racing',
+        platform: 'Android / iOS',
+        tagline: 'Coins, Gems, Maxed Vehicles & Adventure Rank IDs',
+        cover: DEFAULT_COVERS['hcr2']
       },
       {
         id: 'wcc3',
-        name: 'World Cricket Championship 3',
+        name: 'WCC3',
         category: 'Sports',
         platform: 'Android / iOS',
-        tagline: 'Unlocked Shots, Premium Kits & High Stats',
-        cover: DEFAULT_COVERS.wcc3
+        tagline: 'Platinum, Coins, Unlocked Shots & Pro Accounts',
+        cover: DEFAULT_COVERS['wcc3']
       },
       {
-        id: 'hillclimb',
-        name: 'Hill Climb Racing 2',
-        category: 'Racing',
-        platform: 'Android / iOS',
-        tagline: 'Maxed Vehicles, High Adventure Rank & Skins',
-        cover: DEFAULT_COVERS.hillclimb
-      },
-      {
-        id: 'dc25',
-        name: 'Dream Cricket 25',
+        id: 'wcc2',
+        name: 'WCC2',
         category: 'Sports',
         platform: 'Android / iOS',
-        tagline: 'High SAR Teams, Rare Jerseys & Top Squads',
-        cover: DEFAULT_COVERS.dc25
+        tagline: 'Coins, Platinum, Legendary Players & Maxed Teams',
+        cover: DEFAULT_COVERS['wcc2']
+      },
+      {
+        id: 'wcc4',
+        name: 'WCC4',
+        category: 'Sports',
+        platform: 'Android / iOS',
+        tagline: 'Diamonds, Coins, Rare Kits & Verified Accounts',
+        cover: DEFAULT_COVERS['wcc4']
+      },
+      {
+        id: 'rc20',
+        name: 'RC20 (Real Cricket 20)',
+        category: 'Sports',
+        platform: 'Android / iOS',
+        tagline: 'Coins, Tickets, Gems & Tournament Pro Accounts',
+        cover: DEFAULT_COVERS['rc20']
       },
       {
         id: 'sachin',
-        name: 'Sachin Saga Pro Cricket',
+        name: 'Sachin Saga Pro',
         category: 'Sports',
         platform: 'Android / iOS',
-        tagline: 'Max Level Profiles, Legendary Bats & Coins',
-        cover: DEFAULT_COVERS.sachin
-      },
-      {
-        id: 'pubg',
-        name: 'PUBG Mobile',
-        category: 'Battle Royale',
-        platform: 'Android / iOS',
-        tagline: 'Glacier M416, X-Suits & Conqueror IDs',
-        cover: DEFAULT_COVERS.pubg
+        tagline: 'Diamonds, Coins, Legendary Bats & Maxed Profiles',
+        cover: DEFAULT_COVERS['sachin']
       }
     ],
     accounts: [
+      {
+        id: 'DC-01',
+        gameId: 'dream-cricket',
+        title: 'Dream Cricket High SAR & Gems ID',
+        price: 10000,
+        prices: { PKR: 10000, INR: 3000, BDT: 4300, USDT: 36 },
+        rank: 'Team SAR: 102',
+        status: 'Available',
+        featured: true,
+        pinned: true,
+        description: 'Top-tier Dream Cricket account with 102 SAR rating, 80+ players, 8+ rare jerseys, and 15,000+ coins & gems.',
+        tags: ['80+ Players', '8+ Jerseys', '15,000+ Coins & Gems', 'Full Email Access'],
+        images: [DEFAULT_COVERS['dream-cricket']]
+      },
+      {
+        id: 'HCR2-01',
+        gameId: 'hcr2',
+        title: 'HCR2 Maxed Garage & Gems Account',
+        price: 3500,
+        prices: { PKR: 3500, INR: 1050, BDT: 1500, USDT: 13 },
+        rank: 'Rank 120',
+        status: 'Available',
+        featured: true,
+        pinned: false,
+        description: 'Loaded HCR2 account with 15+ maxed vehicles, legendary skins, millions of coins, and gems.',
+        tags: ['15+ Maxed Vehicles', 'Legendary Skins', 'Coins & Gems', 'Clean Handover'],
+        images: [DEFAULT_COVERS['hcr2']]
+      },
+      {
+        id: 'WCC3-01',
+        gameId: 'wcc3',
+        title: 'WCC3 Pro Platinum & Shots Edition',
+        price: 8500,
+        prices: { PKR: 8500, INR: 2550, BDT: 3650, USDT: 31 },
+        rank: 'Level 100',
+        status: 'Available',
+        featured: true,
+        pinned: false,
+        description: 'Level 100 WCC3 account with Platinum, all signature shots unlocked, premium stadiums, and high stats.',
+        tags: ['Platinum & Coins', 'All Shots Unlocked', 'Premium Stadiums', 'Verified Email'],
+        images: [DEFAULT_COVERS['wcc3']]
+      },
       {
         id: 'WCC2-01',
         gameId: 'wcc2',
@@ -76,75 +129,53 @@ function getDefaultState() {
         prices: { PKR: 4500, INR: 1350, BDT: 1950, USDT: 16 },
         rank: 'Level 85',
         status: 'Available',
-        featured: true,
-        description: 'Full email access included. All legendary players unlocked with maxed-out squad stats and 50,000+ coins ready to play.',
+        featured: false,
+        pinned: false,
+        description: 'Full email access included. All legendary players unlocked with maxed squad stats and 50,000+ coins.',
         tags: ['All Legendary Players', 'Maxed Team Stats', '50k+ Coins', 'Full Email Access'],
-        images: [DEFAULT_COVERS.wcc2]
+        images: [DEFAULT_COVERS['wcc2']]
       },
       {
-        id: 'WCC3-01',
-        gameId: 'wcc3',
-        title: 'WCC3 Pro Batsman Edition',
-        price: 8500,
-        prices: { PKR: 8500, INR: 2550, BDT: 3650, USDT: 31 },
-        rank: 'Level 100',
+        id: 'WCC4-01',
+        gameId: 'wcc4',
+        title: 'WCC4 Pro Diamonds & Squad ID',
+        price: 6500,
+        prices: { PKR: 6500, INR: 1950, BDT: 2800, USDT: 23 },
+        rank: 'Pro Division',
         status: 'Available',
         featured: true,
-        description: 'Competitive Level 100 account featuring all signature shots unlocked, premium stadiums, and high career stats.',
-        tags: ['All Shots Unlocked', 'Premium Stadiums', 'High Stats', 'Verified Email'],
-        images: [DEFAULT_COVERS.wcc3]
+        pinned: false,
+        description: 'Verified WCC4 account packed with diamonds, coins, unlocked kits, and top squad upgrades.',
+        tags: ['Diamonds & Coins', 'Rare Kits', 'Instant Delivery', 'Full Email Access'],
+        images: [DEFAULT_COVERS['wcc4']]
       },
       {
-        id: 'HCR2-01',
-        gameId: 'hillclimb',
-        title: 'Hill Climb 2 Maxed Garage',
-        price: 3500,
-        prices: { PKR: 3500, INR: 1050, BDT: 1500, USDT: 13 },
-        rank: 'Rank 120',
+        id: 'RC20-01',
+        gameId: 'rc20',
+        title: 'RC20 Tournament Pro & Coins ID',
+        price: 4000,
+        prices: { PKR: 4000, INR: 1200, BDT: 1720, USDT: 15 },
+        rank: 'Level 75',
         status: 'Available',
         featured: false,
-        description: 'Loaded garage with 15+ maxed vehicles, legendary skins, and millions of coins for cups and adventure mode.',
-        tags: ['15+ Maxed Vehicles', 'Legendary Skins', 'Millions of Coins', 'Clean Handover'],
-        images: [DEFAULT_COVERS.hillclimb]
-      },
-      {
-        id: 'DC25-01',
-        gameId: 'dc25',
-        title: 'Dream Cricket 25 High SAR',
-        price: 10000,
-        prices: { PKR: 10000, INR: 3000, BDT: 4300, USDT: 36 },
-        rank: 'Team SAR: 102',
-        status: 'Available',
-        featured: true,
-        description: 'Top-tier Dream Cricket 25 squad with 102 SAR rating, 80+ players, 8+ rare jerseys, and 15,000+ coins.',
-        tags: ['80+ Players', '8+ Jerseys', '15,000+ Coins', 'Team SAR 102'],
-        images: [DEFAULT_COVERS.dc25]
+        pinned: false,
+        description: 'Real Cricket 20 account with abundant coins, tickets, gems, and unlocked tournaments.',
+        tags: ['Coins & Tickets', 'Gems Included', 'Unlocked Tournaments', 'Safe Handover'],
+        images: [DEFAULT_COVERS['rc20']]
       },
       {
         id: 'SACHIN-01',
         gameId: 'sachin',
-        title: 'Sachin Saga Maxed Profile',
+        title: 'Sachin Saga Pro Maxed Account',
         price: 2500,
         prices: { PKR: 2500, INR: 750, BDT: 1080, USDT: 9 },
         rank: 'Level 60',
         status: 'Available',
         featured: false,
-        description: 'Maxed Sachin Saga profile with all legendary bats unlocked and ready for instant transfer.',
-        tags: ['All Legendary Bats', 'Max Level Sachin', 'Instant Delivery'],
-        images: [DEFAULT_COVERS.sachin]
-      },
-      {
-        id: 'PUBG-01',
-        gameId: 'pubg',
-        title: 'PUBG Mobile Glacier M416 & Mythic ID',
-        price: 18500,
-        prices: { PKR: 18500, INR: 5550, BDT: 7950, USDT: 66 },
-        rank: 'Ace Dominator',
-        status: 'Available',
-        featured: true,
-        description: 'Clean global account with Glacier M416, multiple mythic outfits, high KD history, and safe email binding.',
-        tags: ['Glacier M416', 'Mythic Fashion', 'Ace Dominator', 'Safe Bind'],
-        images: [DEFAULT_COVERS.pubg]
+        pinned: false,
+        description: 'Maxed Sachin Saga Pro profile with all legendary bats, diamonds, and coins ready for transfer.',
+        tags: ['All Legendary Bats', 'Diamonds & Coins', 'Max Level Sachin', 'Instant Delivery'],
+        images: [DEFAULT_COVERS['sachin']]
       }
     ]
   };

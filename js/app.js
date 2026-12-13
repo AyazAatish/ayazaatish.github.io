@@ -1,7 +1,6 @@
-const STORAGE_KEY = 'ayaz_game_marketplace_v3';
+const STORAGE_KEY = 'ayaz_game_marketplace_v4';
 const WISHLIST_KEY = 'ayaz_game_wishlist_v1';
 const CART_KEY = 'ayaz_game_cart_v1';
-const RECENT_KEY = 'ayaz_game_recent_v1';
 const ANALYTICS_KEY = 'ayaz_store_analytics_v1';
 const ADMIN_SESSION_KEY = 'ayaz_admin_session_v1';
 const VISIT_SESSION_KEY = 'ayaz_visit_counted_v1';
@@ -37,7 +36,6 @@ function mapCountryToCurrency(countryCode) {
 let state = loadState();
 let wishlist = loadArray(WISHLIST_KEY);
 let cart = loadArray(CART_KEY);
-let recentlyViewed = loadArray(RECENT_KEY);
 let analytics = loadAnalytics();
 let currentCurrency = localStorage.getItem(CURRENCY_KEY) || getTimezoneCurrency();
 let isAdmin = sessionStorage.getItem(ADMIN_SESSION_KEY) === '1';
@@ -54,7 +52,7 @@ let lightboxTitle = '';
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('ayaz_game_marketplace_v2') || localStorage.getItem('ayaz_game_marketplace_v1');
+    const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.games) && Array.isArray(parsed.accounts)) {
@@ -173,6 +171,15 @@ function updateAdminVisitBar() {
   todayEl.textContent = today.toLocaleString();
 }
 
+function sanitizeImageSrc(src) {
+  const s = String(src || '').trim();
+  if (!s) return '';
+  if (s.startsWith('images/') || s.startsWith('data:image/') || s.startsWith('https://') || s.startsWith('http://')) {
+    return s;
+  }
+  return '';
+}
+
 function escapeHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -287,6 +294,8 @@ function syncBranding() {
   const phone = state.settings.whatsapp || '+923268878899';
   const email = state.settings.email || 'ayazaatish.aa@gmail.com';
   const hours = state.settings.hours || '10:00 AM - 2:00 AM (PKT)';
+  const address = state.settings.address || 'Peshawar, Khyber Pakhtunkhwa, Pakistan';
+  const description = state.settings.description || 'We are selling Dream Cricket, HCR2, WCC3, WCC2, WCC4, RC20, SACHIN SAGA PRO games coins, platinum, gems, diamonds etc and accounts as well.';
   const waLink = `https://wa.me/${cleanPhoneDigits(phone)}`;
 
   const setTxt = (id, val) => {
@@ -306,6 +315,9 @@ function syncBranding() {
   setTxt('footerWhatsappNumber', phone);
   setTxt('infoBusinessHours', hours);
   setTxt('infoContactEmail', email);
+  setTxt('infoAddress', address);
+  setTxt('footerAddress', address);
+  setTxt('heroDescription', description);
   setHref('headerWhatsappLink', waLink);
   setHref('footerWhatsappLink', waLink);
 
@@ -472,7 +484,6 @@ function renderHub() {
   }
 
   renderFeaturedAccounts();
-  renderRecentlyViewed();
   if (window.lucide) lucide.createIcons();
 }
 
@@ -487,23 +498,6 @@ function renderFeaturedAccounts() {
   }
   container.innerHTML = featured.map(acc => renderAccountCardHtml(acc, true)).join('');
   attachImageFallbacks(container);
-}
-
-function renderRecentlyViewed() {
-  const sec = document.getElementById('recentlyViewedSection');
-  const grid = document.getElementById('recentlyViewedGrid');
-  if (!sec || !grid) return;
-  const items = recentlyViewed
-    .map(id => state.accounts.find(a => a.id === id))
-    .filter(Boolean)
-    .slice(0, 4);
-  if (!items.length) {
-    sec.classList.add('hidden');
-    return;
-  }
-  sec.classList.remove('hidden');
-  grid.innerHTML = items.map(acc => renderAccountCardHtml(acc, true)).join('');
-  attachImageFallbacks(grid);
 }
 
 function attachImageFallbacks(root) {
@@ -528,18 +522,31 @@ function createFallbackSvgDataUri(label) {
   return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
 }
 
-function openHubView() {
+function openHubView(updateHash = true) {
   currentView = 'hub';
   selectedGameId = null;
+  if (updateHash && window.location.hash) {
+    history.pushState(null, '', window.location.pathname + window.location.search);
+  }
+  document.title = `${state.settings.storeName || 'Game Accounts Marketplace'} — Dream Cricket, HCR2, WCC3, WCC2, WCC4, RC20, Sachin Saga Pro`;
   document.getElementById('gameAccountsView').classList.add('hidden');
   document.getElementById('gamesHubView').classList.remove('hidden');
   renderHub();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function openGameView(gameId) {
+function openGameView(gameId, updateHash = true) {
+  const game = state.games.find(g => g.id === gameId);
+  if (!game) {
+    openHubView();
+    return;
+  }
   selectedGameId = gameId;
   currentView = 'game';
+  if (updateHash) {
+    window.location.hash = `game=${encodeURIComponent(gameId)}`;
+  }
+  document.title = `${game.name} Accounts — ${state.settings.storeName || 'Game Accounts Marketplace'}`;
   analytics.gameClicks[gameId] = (analytics.gameClicks[gameId] || 0) + 1;
   saveAnalytics();
 
@@ -552,9 +559,13 @@ function openGameView(gameId) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function openAllAccountsView() {
+function openAllAccountsView(updateHash = true) {
   selectedGameId = null;
   currentView = 'all';
+  if (updateHash) {
+    window.location.hash = 'all';
+  }
+  document.title = `All Accounts — ${state.settings.storeName || 'Game Accounts Marketplace'}`;
   document.getElementById('gamesHubView').classList.add('hidden');
   document.getElementById('gameAccountsView').classList.remove('hidden');
   document.getElementById('accountSearchInput').value = '';
@@ -650,7 +661,10 @@ function renderAccountCardHtml(acc, compact = false) {
           <button type="button" data-lightbox-acc="${escapeHtml(acc.id)}" data-lightbox-idx="0" class="relative w-full aspect-[16/9] rounded-2xl overflow-hidden border border-pink-100 hover:border-pink-400 bg-pink-50 group block focus:outline-none">
             <img src="${escapeHtml(pics[0])}" data-fallback="${escapeHtml(fallbackCover)}" alt="${escapeHtml(acc.title)} Cover" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
             <div class="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent"></div>
-            ${acc.featured ? '<span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[10px] font-black shadow">★ Featured</span>' : ''}
+            <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+              ${acc.pinned ? '<span class="px-2.5 py-0.5 rounded-full bg-pink-600 text-white text-[10px] font-black shadow">TOP</span>' : ''}
+              ${acc.featured ? '<span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[10px] font-black shadow">★ Featured</span>' : ''}
+            </div>
             <span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/60 text-white text-[10px] font-bold flex items-center gap-1">
               <i data-lucide="images" class="w-3 h-3"></i> ${pics.length} Pic${pics.length === 1 ? '' : 's'}
             </span>
@@ -687,6 +701,15 @@ function renderAccountCardHtml(acc, compact = false) {
         </a>
         <button type="button" data-view-account="${escapeHtml(acc.id)}" class="px-3.5 py-3 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-600 text-xs font-bold transition-colors">
           Details
+        </button>
+        <button type="button" data-toggle-pinned="${escapeHtml(acc.id)}" title="${acc.pinned ? 'Unpin from Top' : 'Pin to Top'}" class="admin-only p-3 rounded-xl ${acc.pinned ? 'bg-pink-600 text-white' : 'bg-pink-50 hover:bg-pink-100 text-pink-600'} transition-colors">
+          <i data-lucide="arrow-up-to-line" class="w-4 h-4"></i>
+        </button>
+        <button type="button" data-move-acc-up="${escapeHtml(acc.id)}" title="Move Up" class="admin-only p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
+          <i data-lucide="arrow-up" class="w-4 h-4"></i>
+        </button>
+        <button type="button" data-move-acc-down="${escapeHtml(acc.id)}" title="Move Down" class="admin-only p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
+          <i data-lucide="arrow-down" class="w-4 h-4"></i>
         </button>
         <button type="button" data-toggle-featured="${escapeHtml(acc.id)}" title="${acc.featured ? 'Unfeature from Home' : 'Feature on Home'}" class="admin-only p-3 rounded-xl ${acc.featured ? 'bg-amber-400 text-slate-900' : 'bg-amber-50 hover:bg-amber-100 text-amber-600'} transition-colors">
           <i data-lucide="star" class="w-4 h-4 ${acc.featured ? 'fill-slate-900' : ''}"></i>
@@ -772,7 +795,11 @@ function renderGameAccounts() {
   } else if (sortBy === 'price-desc') {
     list.sort((a, b) => getAccountPrice(b) - getAccountPrice(a));
   } else {
-    list.sort((a, b) => (a.status === 'Available' ? 0 : 1) - (b.status === 'Available' ? 0 : 1));
+    list.sort((a, b) => {
+      const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+      if (pinDiff !== 0) return pinDiff;
+      return (a.status === 'Available' ? 0 : 1) - (b.status === 'Available' ? 0 : 1);
+    });
   }
 
   const grid = document.getElementById('accountsGrid');
@@ -793,9 +820,7 @@ function openAccountDetailModal(accountId) {
   const acc = state.accounts.find(a => a.id === accountId);
   if (!acc) return;
 
-  // Track recently viewed & analytics
-  recentlyViewed = [accountId, ...recentlyViewed.filter(id => id !== accountId)].slice(0, 6);
-  saveArray(RECENT_KEY, recentlyViewed);
+  // Track analytics
   analytics.accountViews[accountId] = (analytics.accountViews[accountId] || 0) + 1;
   saveAnalytics();
 
@@ -1126,6 +1151,7 @@ function openAccountForm(accountId = null, presetGameId = null) {
     document.getElementById('accRankInput').value = acc.rank;
     document.getElementById('accStatusInput').value = acc.status || 'Available';
     document.getElementById('accFeaturedInput').checked = Boolean(acc.featured);
+    document.getElementById('accPinnedInput').checked = Boolean(acc.pinned);
     document.getElementById('accDescInput').value = acc.description || '';
     document.getElementById('accTagsInput').value = (acc.tags || []).join(', ');
     tempAccountImages = [...(acc.images || [])];
@@ -1134,6 +1160,7 @@ function openAccountForm(accountId = null, presetGameId = null) {
     document.getElementById('accEditId').value = '';
     document.getElementById('accountForm').reset();
     document.getElementById('accFeaturedInput').checked = false;
+    document.getElementById('accPinnedInput').checked = false;
     if (presetGameId) select.value = presetGameId;
     tempAccountImages = [];
   }
@@ -1225,11 +1252,23 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   trackStoreVisit();
-  renderHub();
+  const handleHashRoute = () => {
+    const hash = window.location.hash || '';
+    if (hash === '#all') {
+      openAllAccountsView(false);
+    } else if (hash.startsWith('#game=')) {
+      const gid = decodeURIComponent(hash.slice(6));
+      openGameView(gid, false);
+    } else {
+      openHubView(false);
+    }
+  };
+  window.addEventListener('hashchange', handleHashRoute);
+  handleHashRoute();
 
-  document.getElementById('brandHomeBtn').addEventListener('click', openHubView);
-  document.getElementById('backToGamesBtn').addEventListener('click', openHubView);
-  document.getElementById('viewAllAccountsBtn').addEventListener('click', openAllAccountsView);
+  document.getElementById('brandHomeBtn').addEventListener('click', () => openHubView(true));
+  document.getElementById('backToGamesBtn').addEventListener('click', () => openHubView(true));
+  document.getElementById('viewAllAccountsBtn').addEventListener('click', () => openAllAccountsView(true));
   document.getElementById('heroBrowseGamesBtn').addEventListener('click', () => {
     document.getElementById('gamesCatalogSection').scrollIntoView({ behavior: 'smooth' });
   });
@@ -1306,6 +1345,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('settingWhatsapp').value = state.settings.whatsapp;
     document.getElementById('settingEmail').value = state.settings.email || '';
     document.getElementById('settingHours').value = state.settings.hours || '';
+    document.getElementById('settingAddress').value = state.settings.address || 'Peshawar, Khyber Pakhtunkhwa, Pakistan';
+    document.getElementById('settingDescription').value = state.settings.description || '';
     tempProfilePic = state.settings.profilePic || 'images/profile/profile.jpg';
     document.getElementById('settingProfilePreview').src = tempProfilePic;
     updateStorageMeter();
@@ -1505,6 +1546,55 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    const togglePinBtn = e.target.closest('[data-toggle-pinned]');
+    if (togglePinBtn) {
+      const acc = state.accounts.find(a => a.id === togglePinBtn.dataset.togglePinned);
+      if (acc) {
+        acc.pinned = !acc.pinned;
+        saveState();
+        renderGameAccounts();
+        showToast(acc.pinned ? 'Pinned to Top!' : 'Unpinned from Top', 'info');
+      }
+      return;
+    }
+
+    const moveAccUpBtn = e.target.closest('[data-move-acc-up]');
+    if (moveAccUpBtn) {
+      const id = moveAccUpBtn.dataset.moveAccUp;
+      const idx = state.accounts.findIndex(a => a.id === id);
+      if (idx > 0) {
+        // Swap with previous account of the same game (or any if in All view)
+        let prevIdx = idx - 1;
+        if (currentView === 'game') {
+          while (prevIdx >= 0 && state.accounts[prevIdx].gameId !== selectedGameId) prevIdx--;
+        }
+        if (prevIdx >= 0) {
+          [state.accounts[prevIdx], state.accounts[idx]] = [state.accounts[idx], state.accounts[prevIdx]];
+          saveState();
+          renderGameAccounts();
+        }
+      }
+      return;
+    }
+
+    const moveAccDownBtn = e.target.closest('[data-move-acc-down]');
+    if (moveAccDownBtn) {
+      const id = moveAccDownBtn.dataset.moveAccDown;
+      const idx = state.accounts.findIndex(a => a.id === id);
+      if (idx !== -1 && idx < state.accounts.length - 1) {
+        let nextIdx = idx + 1;
+        if (currentView === 'game') {
+          while (nextIdx < state.accounts.length && state.accounts[nextIdx].gameId !== selectedGameId) nextIdx++;
+        }
+        if (nextIdx < state.accounts.length) {
+          [state.accounts[idx], state.accounts[nextIdx]] = [state.accounts[nextIdx], state.accounts[idx]];
+          saveState();
+          renderGameAccounts();
+        }
+      }
+      return;
+    }
+
     const toggleFeatBtn = e.target.closest('[data-toggle-featured]');
     if (toggleFeatBtn) {
       const acc = state.accounts.find(a => a.id === toggleFeatBtn.dataset.toggleFeatured);
@@ -1611,6 +1701,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const rank = document.getElementById('accRankInput').value.trim();
     const status = document.getElementById('accStatusInput').value;
     const featured = document.getElementById('accFeaturedInput').checked;
+    const pinned = document.getElementById('accPinnedInput').checked;
     const description = document.getElementById('accDescInput').value.trim();
     const tags = document.getElementById('accTagsInput').value.split(',').map(s => s.trim()).filter(Boolean);
     const images = tempAccountImages.length ? [...tempAccountImages] : [game ? game.cover : DEFAULT_COVERS.dc25];
@@ -1618,13 +1709,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (editId) {
       const idx = state.accounts.findIndex(a => a.id === editId);
       if (idx !== -1) {
-        state.accounts[idx] = { ...state.accounts[idx], gameId, title, price, prices, rank, status, featured, description, tags, images };
+        state.accounts[idx] = { ...state.accounts[idx], gameId, title, price, prices, rank, status, featured, pinned, description, tags, images };
       }
       showToast('Account updated!');
     } else {
       const prefix = gameId.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'ACC';
       const newId = `${prefix}-${Math.floor(100 + Math.random() * 900)}`;
-      state.accounts.unshift({ id: newId, gameId, title, price, prices, rank, status, featured, description, tags, images });
+      state.accounts.unshift({ id: newId, gameId, title, price, prices, rank, status, featured, pinned, description, tags, images });
       showToast('New account added!');
     }
 
@@ -1689,6 +1780,8 @@ document.addEventListener('DOMContentLoaded', () => {
     state.settings.whatsapp = document.getElementById('settingWhatsapp').value.trim() || '+923268878899';
     state.settings.email = document.getElementById('settingEmail').value.trim() || 'ayazaatish.aa@gmail.com';
     state.settings.hours = document.getElementById('settingHours').value.trim() || '10:00 AM - 2:00 AM (PKT)';
+    state.settings.address = document.getElementById('settingAddress').value.trim() || 'Peshawar, Khyber Pakhtunkhwa, Pakistan';
+    state.settings.description = document.getElementById('settingDescription').value.trim() || state.settings.description;
     state.settings.profilePic = tempProfilePic || 'images/profile/profile.jpg';
     saveState();
     syncBranding();
