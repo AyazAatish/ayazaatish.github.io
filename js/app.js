@@ -1,10 +1,26 @@
 const STORAGE_KEY = 'ayaz_game_marketplace_v3';
 const WISHLIST_KEY = 'ayaz_game_wishlist_v1';
+const CART_KEY = 'ayaz_game_cart_v1';
+const RECENT_KEY = 'ayaz_game_recent_v1';
+const ANALYTICS_KEY = 'ayaz_store_analytics_v1';
 const ADMIN_SESSION_KEY = 'ayaz_admin_session_v1';
+const VISIT_SESSION_KEY = 'ayaz_visit_counted_v1';
+const CURRENCY_KEY = 'ayaz_store_currency_v1';
 const ADMIN_PIN = '5513744';
 
+const CURRENCY_RATES = {
+  PKR: { symbol: 'Rs. ', rate: 1, suffix: ' PKR' },
+  USD: { symbol: '$', rate: 0.0036, suffix: ' USD' },
+  INR: { symbol: '₹', rate: 0.30, suffix: ' INR' },
+  BDT: { symbol: '৳', rate: 0.43, suffix: ' BDT' }
+};
+
 let state = loadState();
-let wishlist = loadWishlist();
+let wishlist = loadArray(WISHLIST_KEY);
+let cart = loadArray(CART_KEY);
+let recentlyViewed = loadArray(RECENT_KEY);
+let analytics = loadAnalytics();
+let currentCurrency = localStorage.getItem(CURRENCY_KEY) || 'PKR';
 let isAdmin = sessionStorage.getItem(ADMIN_SESSION_KEY) === '1';
 let currentView = 'hub'; // 'hub' | 'game' | 'all'
 let selectedGameId = null;
@@ -19,8 +35,7 @@ let lightboxTitle = '';
 
 function loadState() {
   try {
-    // Migrate from v1 if present
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('ayaz_game_marketplace_v1');
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('ayaz_game_marketplace_v2') || localStorage.getItem('ayaz_game_marketplace_v1');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.games) && Array.isArray(parsed.accounts)) {
@@ -45,9 +60,9 @@ function saveState() {
   }
 }
 
-function loadWishlist() {
+function loadArray(key) {
   try {
-    const raw = localStorage.getItem(WISHLIST_KEY);
+    const raw = localStorage.getItem(key);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
   } catch (e) {
@@ -55,11 +70,88 @@ function loadWishlist() {
   }
 }
 
-function saveWishlist() {
+function saveArray(key, arr) {
   try {
-    localStorage.setItem(WISHLIST_KEY, JSON.stringify(wishlist));
+    localStorage.setItem(key, JSON.stringify(arr));
   } catch (e) {}
-  updateWishlistBadge();
+}
+
+function loadAnalytics() {
+  try {
+    const raw = localStorage.getItem(ANALYTICS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch (e) {}
+  return {
+    globalVisits: 0,
+    localVisits: 0,
+    daily: {},
+    gameClicks: {},
+    accountViews: {},
+    orderClicks: 0
+  };
+}
+
+function saveAnalytics() {
+  try {
+    localStorage.setItem(ANALYTICS_KEY, JSON.stringify(analytics));
+  } catch (e) {}
+}
+
+function getTodayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+async function trackStoreVisit() {
+  const today = getTodayKey();
+  const alreadyCounted = sessionStorage.getItem(VISIT_SESSION_KEY) === '1';
+
+  if (!alreadyCounted) {
+    sessionStorage.setItem(VISIT_SESSION_KEY, '1');
+    analytics.localVisits = (analytics.localVisits || 0) + 1;
+    analytics.daily[today] = (analytics.daily[today] || 0) + 1;
+    saveAnalytics();
+
+    // Global visitor counter across all customers (owner-only display)
+    try {
+      const res = await fetch('https://api.counterapi.dev/v1/ayazaatish-marketplace-v1/visits/up');
+      if (res.ok) {
+        const data = await res.json();
+        if (typeof data.count === 'number') {
+          analytics.globalVisits = data.count;
+          saveAnalytics();
+        }
+      }
+    } catch (e) {
+      // Fallback silently to localVisits when offline
+    }
+  } else if (isAdmin) {
+    // Refresh latest global count for admin without incrementing
+    try {
+      const res = await fetch('https://api.counterapi.dev/v1/ayazaatish-marketplace-v1/visits');
+      if (res.ok) {
+        const data = await res.json();
+        if (typeof data.count === 'number') {
+          analytics.globalVisits = data.count;
+          saveAnalytics();
+        }
+      }
+    } catch (e) {}
+  }
+
+  updateAdminVisitBar();
+}
+
+function updateAdminVisitBar() {
+  const totalEl = document.getElementById('adminTotalVisits');
+  const todayEl = document.getElementById('adminTodayVisits');
+  if (!totalEl || !todayEl) return;
+  const total = Math.max(analytics.globalVisits || 0, analytics.localVisits || 0);
+  const today = analytics.daily[getTodayKey()] || 0;
+  totalEl.textContent = total.toLocaleString();
+  todayEl.textContent = today.toLocaleString();
 }
 
 function escapeHtml(str) {
@@ -75,9 +167,14 @@ function cleanPhoneDigits(phone) {
   return String(phone || '+923268878899').replace(/[^0-9]/g, '');
 }
 
-function formatPrice(num) {
-  const n = Number(num) || 0;
-  return 'Rs. ' + n.toLocaleString('en-PK');
+function formatPrice(pkrAmount, includeSuffix = false) {
+  const base = Number(pkrAmount) || 0;
+  const cfg = CURRENCY_RATES[currentCurrency] || CURRENCY_RATES.PKR;
+  const converted = currentCurrency === 'PKR' ? Math.round(base) : (base * cfg.rate);
+  const formatted = currentCurrency === 'PKR'
+    ? converted.toLocaleString('en-PK')
+    : converted.toLocaleString('en-US', { minimumFractionDigits: currentCurrency === 'USD' ? 2 : 0, maximumFractionDigits: currentCurrency === 'USD' ? 2 : 0 });
+  return `${cfg.symbol}${formatted}${includeSuffix ? cfg.suffix : ''}`;
 }
 
 function buildWhatsappUrl(message) {
@@ -141,6 +238,7 @@ function syncAdminUI() {
   if (adminBanner) {
     adminBanner.classList.toggle('hidden', !isAdmin);
   }
+  if (isAdmin) updateAdminVisitBar();
 }
 
 function syncBranding() {
@@ -178,12 +276,48 @@ function syncBranding() {
 }
 
 function updateWishlistBadge() {
-  // Prune IDs that no longer exist
   wishlist = wishlist.filter(id => state.accounts.some(a => a.id === id));
   const badge = document.getElementById('wishlistCountBadge');
   if (!badge) return;
   badge.textContent = wishlist.length;
   badge.classList.toggle('hidden', wishlist.length === 0);
+}
+
+function updateCartBadge() {
+  cart = cart.filter(id => state.accounts.some(a => a.id === id && a.status === 'Available'));
+  saveArray(CART_KEY, cart);
+  const badge = document.getElementById('cartCountBadge');
+  if (!badge) return;
+  badge.textContent = cart.length;
+  badge.classList.toggle('hidden', cart.length === 0);
+}
+
+function addToCart(accountId) {
+  const acc = state.accounts.find(a => a.id === accountId);
+  if (!acc) return;
+  if (acc.status === 'Sold') {
+    showToast('This account is already sold.', 'error');
+    return;
+  }
+  if (cart.includes(accountId)) {
+    openCartModal();
+    return;
+  }
+  cart.push(accountId);
+  updateCartBadge();
+  showToast(`Added #${accountId} to Cart!`);
+  if (currentView === 'hub') renderHub();
+  else renderGameAccounts();
+}
+
+function removeFromCart(accountId) {
+  cart = cart.filter(id => id !== accountId);
+  updateCartBadge();
+  if (!document.getElementById('cartModal').classList.contains('hidden')) {
+    openCartModal();
+  }
+  if (currentView === 'hub') renderHub();
+  else renderGameAccounts();
 }
 
 function updateStorageMeter() {
@@ -202,6 +336,7 @@ function renderHub() {
   syncBranding();
   syncAdminUI();
   updateWishlistBadge();
+  updateCartBadge();
 
   const searchEl = document.getElementById('globalSearchInput');
   const searchQ = searchEl ? searchEl.value.trim().toLowerCase() : '';
@@ -281,7 +416,7 @@ function renderHub() {
             <div class="flex items-center justify-between pt-3.5 border-t border-pink-100">
               <div>
                 <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Starting from</span>
-                <span class="text-base font-extrabold text-slate-800">${gameAccs.length ? formatPrice(minPrice) + ' <span class="text-xs font-semibold text-pink-500">PKR</span>' : 'Coming Soon'}</span>
+                <span class="text-base font-extrabold text-slate-800">${gameAccs.length ? formatPrice(minPrice, true) : 'Coming Soon'}</span>
               </div>
               <span class="px-3.5 py-2 rounded-xl bg-pink-50 group-hover:bg-pink-500 group-hover:text-white text-pink-600 text-xs font-bold flex items-center gap-1.5 transition-colors">
                 Browse IDs
@@ -297,6 +432,7 @@ function renderHub() {
   }
 
   renderFeaturedAccounts();
+  renderRecentlyViewed();
   if (window.lucide) lucide.createIcons();
 }
 
@@ -310,6 +446,23 @@ function renderFeaturedAccounts() {
   }
   container.innerHTML = featured.map(acc => renderAccountCardHtml(acc, true)).join('');
   attachImageFallbacks(container);
+}
+
+function renderRecentlyViewed() {
+  const sec = document.getElementById('recentlyViewedSection');
+  const grid = document.getElementById('recentlyViewedGrid');
+  if (!sec || !grid) return;
+  const items = recentlyViewed
+    .map(id => state.accounts.find(a => a.id === id))
+    .filter(Boolean)
+    .slice(0, 4);
+  if (!items.length) {
+    sec.classList.add('hidden');
+    return;
+  }
+  sec.classList.remove('hidden');
+  grid.innerHTML = items.map(acc => renderAccountCardHtml(acc, true)).join('');
+  attachImageFallbacks(grid);
 }
 
 function attachImageFallbacks(root) {
@@ -346,6 +499,9 @@ function openHubView() {
 function openGameView(gameId) {
   selectedGameId = gameId;
   currentView = 'game';
+  analytics.gameClicks[gameId] = (analytics.gameClicks[gameId] || 0) + 1;
+  saveAnalytics();
+
   document.getElementById('gamesHubView').classList.add('hidden');
   document.getElementById('gameAccountsView').classList.remove('hidden');
   document.getElementById('accountSearchInput').value = '';
@@ -374,7 +530,8 @@ function renderAccountCardHtml(acc, compact = false) {
   const pics = (acc.images && acc.images.length) ? acc.images : [fallbackCover];
   const isSold = acc.status === 'Sold';
   const isSaved = wishlist.includes(acc.id);
-  const waMsg = `Assalam o Alaikum! I want to buy ${gameName} — ${acc.title} (#${acc.id}) for ${formatPrice(acc.price)} PKR.`;
+  const inCart = cart.includes(acc.id);
+  const waMsg = `Assalam o Alaikum! I want to buy ${gameName} — ${acc.title} (#${acc.id}) for ${formatPrice(acc.price, true)}.`;
   const waUrl = buildWhatsappUrl(waMsg);
 
   if (compact) {
@@ -394,11 +551,18 @@ function renderAccountCardHtml(acc, compact = false) {
             <h4 class="font-extrabold text-slate-800 text-sm sm:text-base line-clamp-1 cursor-pointer hover:text-pink-600" data-view-account="${escapeHtml(acc.id)}">${escapeHtml(acc.title)}</h4>
             <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(acc.rank)}</p>
           </div>
-          <div class="flex items-center justify-between pt-2.5 border-t border-pink-100">
-            <span class="text-sm sm:text-base font-black text-pink-600">${formatPrice(acc.price)} <span class="text-[10px] font-bold">PKR</span></span>
-            <button type="button" data-view-account="${escapeHtml(acc.id)}" class="px-3 py-1.5 rounded-xl bg-pink-50 hover:bg-pink-500 hover:text-white text-pink-600 text-xs font-bold transition-colors">
-              View
-            </button>
+          <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-pink-100">
+            <span class="text-sm font-black text-pink-600">${formatPrice(acc.price, true)}</span>
+            <div class="flex items-center gap-1.5">
+              ${!isSold ? `
+                <button type="button" data-add-cart="${escapeHtml(acc.id)}" class="px-2.5 py-1.5 rounded-xl ${inCart ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-pink-500 hover:bg-pink-600 text-white'} text-[11px] font-bold transition-colors">
+                  ${inCart ? 'In Cart' : '+ Cart'}
+                </button>
+              ` : ''}
+              <button type="button" data-view-account="${escapeHtml(acc.id)}" class="px-2.5 py-1.5 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-600 text-[11px] font-bold transition-colors">
+                View
+              </button>
+            </div>
           </div>
         </div>
       </article>
@@ -423,7 +587,7 @@ function renderAccountCardHtml(acc, compact = false) {
               <i data-lucide="heart" class="w-4 h-4 ${isSaved ? 'fill-pink-500 text-pink-500' : 'text-slate-500'}"></i>
             </button>
             <span class="px-3.5 py-1.5 rounded-full bg-pink-50 border border-pink-200 text-pink-600 font-black text-base inline-block">
-              ${formatPrice(acc.price)} <span class="text-xs font-bold">PKR</span>
+              ${formatPrice(acc.price, true)}
             </span>
           </div>
         </div>
@@ -455,11 +619,21 @@ function renderAccountCardHtml(acc, compact = false) {
 
       <!-- Actions -->
       <div class="pt-3.5 border-t border-pink-100 flex flex-wrap items-center gap-2">
-        <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="flex-1 py-3 px-4 rounded-xl ${
+        <button type="button" data-add-cart="${escapeHtml(acc.id)}" ${isSold ? 'disabled' : ''} class="px-4 py-3 rounded-xl ${
+          isSold
+            ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+            : inCart
+              ? 'bg-emerald-50 border border-emerald-300 text-emerald-700'
+              : 'btn-pink-gradient text-white'
+        } font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all">
+          <i data-lucide="${inCart ? 'check' : 'shopping-bag'}" class="w-4 h-4"></i>
+          ${isSold ? 'Sold Out' : inCart ? 'In Cart' : 'Add to Cart'}
+        </button>
+        <a href="${waUrl}" data-wa-order="${escapeHtml(acc.id)}" target="_blank" rel="noopener noreferrer" class="flex-1 py-3 px-4 rounded-xl ${
           isSold ? 'bg-slate-200 text-slate-400 pointer-events-none' : 'bg-[#25D366] hover:bg-[#1ebe5d] text-white shadow-lg shadow-green-500/20'
-        } font-extrabold text-sm flex items-center justify-center gap-2 transition-colors">
+        } font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors">
           <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24"><path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.516.078-1.172.109-1.891-.125-.438-.141-1-.328-1.719-.641-3.031-1.313-5-4.375-5.156-4.578-.156-.203-1.234-1.641-1.234-3.125s.781-2.219 1.063-2.516c.281-.297.609-.375.813-.375.203 0 .406 0 .578.016.188.016.438-.078.688.531.25.609.859 2.094.938 2.25.078.156.125.344.031.547-.094.203-.141.328-.281.5-.141.172-.297.391-.422.516-.141.141-.297.297-.125.594.172.297.766 1.266 1.641 2.047 1.125 1 2.078 1.313 2.375 1.469.297.156.469.125.641-.078.172-.203.75-.875.953-1.172.203-.297.406-.25.688-.141.281.109 1.781.844 2.094 1 .313.156.516.234.594.359.078.125.078.734-.172 1.438z"/></svg>
-          ${isSold ? 'Sold Out' : 'Order via WhatsApp'}
+          ${isSold ? 'Sold Out' : 'Order Now'}
         </a>
         <button type="button" data-view-account="${escapeHtml(acc.id)}" class="px-3.5 py-3 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-600 text-xs font-bold transition-colors">
           Details
@@ -545,7 +719,6 @@ function renderGameAccounts() {
   } else if (sortBy === 'price-desc') {
     list.sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
   } else {
-    // Available first
     list.sort((a, b) => (a.status === 'Available' ? 0 : 1) - (b.status === 'Available' ? 0 : 1));
   }
 
@@ -566,17 +739,25 @@ function renderGameAccounts() {
 function openAccountDetailModal(accountId) {
   const acc = state.accounts.find(a => a.id === accountId);
   if (!acc) return;
+
+  // Track recently viewed & analytics
+  recentlyViewed = [accountId, ...recentlyViewed.filter(id => id !== accountId)].slice(0, 6);
+  saveArray(RECENT_KEY, recentlyViewed);
+  analytics.accountViews[accountId] = (analytics.accountViews[accountId] || 0) + 1;
+  saveAnalytics();
+
   const game = state.games.find(g => g.id === acc.gameId);
   const gameName = game ? game.name : 'Game Account';
   const fallbackCover = game ? game.cover : DEFAULT_COVERS.dc25;
   const pics = (acc.images && acc.images.length) ? acc.images : [fallbackCover];
   const isSold = acc.status === 'Sold';
-  const waMsg = `Assalam o Alaikum! I want to buy ${gameName} — ${acc.title} (#${acc.id}) for ${formatPrice(acc.price)} PKR.`;
+  const inCart = cart.includes(acc.id);
+  const waMsg = `Assalam o Alaikum! I want to buy ${gameName} — ${acc.title} (#${acc.id}) for ${formatPrice(acc.price, true)}.`;
 
   const body = document.getElementById('accountDetailBody');
   body.innerHTML = `
     <div class="space-y-5">
-      <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="flex flex-wrap items-start justify-between gap-3 pr-8">
         <div>
           <div class="flex flex-wrap items-center gap-2 mb-1.5">
             <span class="px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-700 text-xs font-bold">${escapeHtml(gameName)}</span>
@@ -588,7 +769,7 @@ function openAccountDetailModal(accountId) {
         </div>
         <div class="text-right">
           <div class="px-4 py-2 rounded-2xl bg-pink-50 border border-pink-200 text-pink-600 font-black text-xl">
-            ${formatPrice(acc.price)} <span class="text-xs font-bold">PKR</span>
+            ${formatPrice(acc.price, true)}
           </div>
         </div>
       </div>
@@ -614,11 +795,17 @@ function openAccountDetailModal(accountId) {
       </div>
 
       <div class="pt-3 border-t border-pink-100 flex flex-wrap items-center gap-2.5">
-        <a href="${buildWhatsappUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="flex-1 py-3 px-5 rounded-xl ${
+        <button type="button" data-add-cart="${escapeHtml(acc.id)}" ${isSold ? 'disabled' : ''} class="px-5 py-3 rounded-xl ${
+          isSold ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : inCart ? 'bg-emerald-50 border border-emerald-300 text-emerald-700' : 'btn-pink-gradient text-white'
+        } font-extrabold text-sm flex items-center gap-2">
+          <i data-lucide="${inCart ? 'check' : 'shopping-bag'}" class="w-4 h-4"></i>
+          ${isSold ? 'Sold Out' : inCart ? 'In Cart' : 'Add to Cart'}
+        </button>
+        <a href="${buildWhatsappUrl(waMsg)}" data-wa-order="${escapeHtml(acc.id)}" target="_blank" rel="noopener noreferrer" class="flex-1 py-3 px-5 rounded-xl ${
           isSold ? 'bg-slate-200 text-slate-400 pointer-events-none' : 'bg-[#25D366] hover:bg-[#1ebe5d] text-white shadow-lg shadow-green-500/25'
         } font-extrabold text-sm flex items-center justify-center gap-2 transition-colors">
           <i data-lucide="message-circle" class="w-4 h-4"></i>
-          ${isSold ? 'Sold Out' : 'Buy on WhatsApp'}
+          ${isSold ? 'Sold Out' : 'Order on WhatsApp'}
         </a>
         <button type="button" data-copy-id="${escapeHtml(acc.id)}" class="px-4 py-3 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
           <i data-lucide="copy" class="w-4 h-4"></i> Copy ID
@@ -628,6 +815,99 @@ function openAccountDetailModal(accountId) {
   `;
   attachImageFallbacks(body);
   document.getElementById('accountDetailModal').classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+}
+
+function openCartModal() {
+  const container = document.getElementById('cartBody');
+  const cartAccs = cart.map(id => state.accounts.find(a => a.id === id && a.status === 'Available')).filter(Boolean);
+
+  if (!cartAccs.length) {
+    container.innerHTML = `
+      <div class="text-center py-10 space-y-2">
+        <i data-lucide="shopping-bag" class="w-10 h-10 text-pink-300 mx-auto"></i>
+        <p class="font-bold text-slate-700">Your order cart is empty</p>
+        <p class="text-xs text-slate-500">Tap "Add to Cart" on any available account to place an order.</p>
+      </div>
+    `;
+  } else {
+    const totalPkr = cartAccs.reduce((sum, a) => sum + (Number(a.price) || 0), 0);
+    container.innerHTML = `
+      <div class="space-y-3 max-h-[38vh] overflow-y-auto pr-1">
+        ${cartAccs.map(acc => {
+          const game = state.games.find(g => g.id === acc.gameId);
+          return `
+            <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-pink-50/70 border border-pink-100">
+              <div class="min-w-0">
+                <span class="text-[10px] font-bold text-pink-600 uppercase">${escapeHtml(game ? game.name : '')} • #${escapeHtml(acc.id)}</span>
+                <h4 class="font-bold text-sm text-slate-800 truncate">${escapeHtml(acc.title)}</h4>
+                <span class="text-xs font-extrabold text-pink-600">${formatPrice(acc.price, true)}</span>
+              </div>
+              <button type="button" data-remove-cart="${escapeHtml(acc.id)}" class="p-1.5 rounded-lg bg-rose-50 text-rose-500 hover:bg-rose-100 shrink-0" title="Remove from cart">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <form id="cartOrderForm" class="mt-4 pt-4 border-t border-pink-100 space-y-3">
+        <div class="flex items-center justify-between bg-pink-50 px-4 py-3 rounded-2xl border border-pink-200">
+          <span class="text-xs font-bold text-slate-600">Total (${cartAccs.length} account${cartAccs.length > 1 ? 's' : ''})</span>
+          <span class="text-lg font-black text-pink-600">${formatPrice(totalPkr, true)}</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Your Name</label>
+            <input id="orderBuyerName" type="text" placeholder="e.g. Ali Khan" class="w-full px-3 py-2 rounded-xl bg-white border border-pink-200 text-xs text-slate-800 focus:outline-none focus:border-pink-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Payment Method</label>
+            <select id="orderPaymentMethod" class="w-full px-3 py-2 rounded-xl bg-white border border-pink-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-pink-500">
+              <option value="Easypaisa">Easypaisa (PK)</option>
+              <option value="JazzCash">JazzCash (PK)</option>
+              <option value="Bank Transfer">Bank Transfer (PK)</option>
+              <option value="PhonePe / GPay / Paytm">PhonePe / GPay / Paytm (IN)</option>
+              <option value="bKash / Nagad">bKash / Nagad (BD)</option>
+              <option value="Binance USDT">Binance USDT (Global)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-1">
+          <button type="submit" class="flex-1 py-3 px-4 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-green-500/20">
+            <i data-lucide="send" class="w-4 h-4"></i> Place Order on WhatsApp
+          </button>
+          <button type="button" id="copyCartOrderBtn" class="px-3.5 py-3 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs font-bold" title="Copy Order Summary">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+          </button>
+          <button type="button" id="clearCartBtn" class="px-3 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">Clear</button>
+        </div>
+      </form>
+    `;
+
+    const buildOrderText = () => {
+      const orderId = 'ORD-' + Math.floor(1000 + Math.random() * 9000);
+      const buyer = document.getElementById('orderBuyerName').value.trim() || 'Customer';
+      const method = document.getElementById('orderPaymentMethod').value;
+      const lines = cartAccs.map((a, i) => `${i + 1}. #${a.id} — ${a.title} (${formatPrice(a.price, true)})`).join('\n');
+      return `Assalam o Alaikum! New Order ${orderId}\nBuyer: ${buyer}\nPayment: ${method}\n\nAccounts:\n${lines}\n\nTotal: ${formatPrice(totalPkr, true)}`;
+    };
+
+    document.getElementById('cartOrderForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      analytics.orderClicks = (analytics.orderClicks || 0) + 1;
+      saveAnalytics();
+      window.open(buildWhatsappUrl(buildOrderText()), '_blank', 'noopener,noreferrer');
+    });
+
+    document.getElementById('copyCartOrderBtn').addEventListener('click', () => {
+      navigator.clipboard?.writeText(buildOrderText());
+      showToast('Order summary copied!');
+    });
+  }
+  document.getElementById('cartModal').classList.remove('hidden');
   if (window.lucide) lucide.createIcons();
 }
 
@@ -644,7 +924,7 @@ function openWishlistModal() {
       </div>
     `;
   } else {
-    const summaryLines = savedAccs.map(a => `• #${a.id} ${a.title} (${formatPrice(a.price)} PKR)`).join('\n');
+    const summaryLines = savedAccs.map(a => `• #${a.id} ${a.title} (${formatPrice(a.price, true)})`).join('\n');
     const waAllUrl = buildWhatsappUrl(`Assalam o Alaikum! I am interested in these saved accounts:\n${summaryLines}`);
     container.innerHTML = `
       <div class="space-y-3 max-h-[55vh] overflow-y-auto pr-1">
@@ -655,7 +935,7 @@ function openWishlistModal() {
               <div class="min-w-0">
                 <span class="text-[10px] font-bold text-pink-600 uppercase">${escapeHtml(game ? game.name : '')} • #${escapeHtml(acc.id)}</span>
                 <h4 class="font-bold text-sm text-slate-800 truncate">${escapeHtml(acc.title)}</h4>
-                <span class="text-xs font-extrabold text-pink-600">${formatPrice(acc.price)} PKR</span>
+                <span class="text-xs font-extrabold text-pink-600">${formatPrice(acc.price, true)}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button type="button" data-view-account="${escapeHtml(acc.id)}" class="px-2.5 py-1.5 rounded-lg bg-white border border-pink-200 text-xs font-bold text-slate-700 hover:bg-pink-50">View</button>
@@ -677,6 +957,61 @@ function openWishlistModal() {
   }
   document.getElementById('wishlistModal').classList.remove('hidden');
   if (window.lucide) lucide.createIcons();
+}
+
+function openAnalyticsModal() {
+  if (!isAdmin) return;
+  const body = document.getElementById('analyticsBody');
+  const totalGlobal = Math.max(analytics.globalVisits || 0, analytics.localVisits || 0);
+  const todayVisits = analytics.daily[getTodayKey()] || 0;
+
+  const topGames = Object.entries(analytics.gameClicks || {})
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([gid, count]) => {
+      const g = state.games.find(x => x.id === gid);
+      return `<div class="flex items-center justify-between text-xs py-1.5 border-b border-pink-100 last:border-0"><span class="font-semibold text-slate-700">${escapeHtml(g ? g.name : gid)}</span><span class="font-extrabold text-pink-600">${count} views</span></div>`;
+    }).join('') || '<p class="text-xs text-slate-400">No game clicks recorded yet.</p>';
+
+  const topAccs = Object.entries(analytics.accountViews || {})
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([aid, count]) => {
+      const a = state.accounts.find(x => x.id === aid);
+      return `<div class="flex items-center justify-between text-xs py-1.5 border-b border-pink-100 last:border-0"><span class="font-semibold text-slate-700">${escapeHtml(a ? a.title : aid)} (#${escapeHtml(aid)})</span><span class="font-extrabold text-pink-600">${count} views</span></div>`;
+    }).join('') || '<p class="text-xs text-slate-400">No account detail views recorded yet.</p>';
+
+  body.innerHTML = `
+    <div class="space-y-4">
+      <div class="grid grid-cols-3 gap-3">
+        <div class="p-3.5 rounded-2xl bg-pink-50 border border-pink-100 text-center">
+          <div class="text-2xl font-black text-pink-600">${totalGlobal.toLocaleString()}</div>
+          <div class="text-[11px] font-bold text-slate-500 mt-0.5">Total Visits</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-pink-50 border border-pink-100 text-center">
+          <div class="text-2xl font-black text-slate-800">${todayVisits.toLocaleString()}</div>
+          <div class="text-[11px] font-bold text-slate-500 mt-0.5">Today (Device)</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-100 text-center">
+          <div class="text-2xl font-black text-emerald-600">${(analytics.orderClicks || 0).toLocaleString()}</div>
+          <div class="text-[11px] font-bold text-slate-500 mt-0.5">Order Clicks</div>
+        </div>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-white border border-pink-100 space-y-1">
+        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2">Most Visited Games</h4>
+        ${topGames}
+      </div>
+
+      <div class="p-4 rounded-2xl bg-white border border-pink-100 space-y-1">
+        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2">Most Viewed Accounts</h4>
+        ${topAccs}
+      </div>
+
+      <p class="text-[11px] text-slate-400">Only visible to you in Admin Mode. Global total counts visitors across all customers.</p>
+    </div>
+  `;
+  document.getElementById('analyticsModal').classList.remove('hidden');
 }
 
 function openLightbox(accountId, startIndex) {
@@ -769,6 +1104,7 @@ function setAdminMode(enabled) {
   isAdmin = enabled;
   if (enabled) {
     sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
+    trackStoreVisit();
   } else {
     sessionStorage.removeItem(ADMIN_SESSION_KEY);
   }
@@ -792,6 +1128,18 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const currencyEl = document.getElementById('currencySelect');
+  if (currencyEl) {
+    currencyEl.value = currentCurrency;
+    currencyEl.addEventListener('change', (e) => {
+      currentCurrency = e.target.value;
+      localStorage.setItem(CURRENCY_KEY, currentCurrency);
+      if (currentView === 'hub') renderHub();
+      else renderGameAccounts();
+    });
+  }
+
+  trackStoreVisit();
   renderHub();
 
   document.getElementById('brandHomeBtn').addEventListener('click', openHubView);
@@ -807,6 +1155,8 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('accountSortSelect').addEventListener('change', renderGameAccounts);
 
   document.getElementById('openWishlistBtn').addEventListener('click', openWishlistModal);
+  document.getElementById('openCartBtn').addEventListener('click', openCartModal);
+  document.getElementById('openAnalyticsBtn').addEventListener('click', openAnalyticsModal);
 
   document.getElementById('addGameBtnHero').addEventListener('click', () => openGameForm(null));
   document.getElementById('addAccountQuickBtn').addEventListener('click', () => openAccountForm(null, state.games[0]?.id));
@@ -826,7 +1176,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Admin Login Modal
+  // Hidden Admin Login Modal (Owner only)
   const openAdminLogin = () => {
     if (isAdmin) {
       document.getElementById('openSettingsBtn').click();
@@ -877,7 +1227,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('settingsModal').classList.remove('hidden');
   });
 
-  // Export & Import JSON Backup
   document.getElementById('exportDataJsBtn').addEventListener('click', () => {
     const coversMap = {};
     state.games.forEach(g => { coversMap[g.id] = g.cover; });
@@ -953,6 +1302,35 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    const addCartBtn = e.target.closest('[data-add-cart]');
+    if (addCartBtn) {
+      e.stopPropagation();
+      addToCart(addCartBtn.dataset.addCart);
+      return;
+    }
+
+    const rmCartBtn = e.target.closest('[data-remove-cart]');
+    if (rmCartBtn) {
+      removeFromCart(rmCartBtn.dataset.removeCart);
+      return;
+    }
+
+    if (e.target.id === 'clearCartBtn') {
+      cart = [];
+      updateCartBadge();
+      openCartModal();
+      if (currentView === 'hub') renderHub();
+      else renderGameAccounts();
+      return;
+    }
+
+    const waOrderLink = e.target.closest('[data-wa-order]');
+    if (waOrderLink) {
+      analytics.orderClicks = (analytics.orderClicks || 0) + 1;
+      saveAnalytics();
+      return;
+    }
+
     const wishBtn = e.target.closest('[data-toggle-wishlist]');
     if (wishBtn) {
       e.stopPropagation();
@@ -964,7 +1342,8 @@ document.addEventListener('DOMContentLoaded', () => {
         wishlist.push(accId);
         showToast('Saved to wishlist!');
       }
-      saveWishlist();
+      saveArray(WISHLIST_KEY, wishlist);
+      updateWishlistBadge();
       if (!document.getElementById('wishlistModal').classList.contains('hidden')) {
         openWishlistModal();
       }
@@ -975,7 +1354,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (e.target.id === 'clearWishlistBtn') {
       wishlist = [];
-      saveWishlist();
+      saveArray(WISHLIST_KEY, wishlist);
+      updateWishlistBadge();
       openWishlistModal();
       if (currentView === 'hub') renderHub();
       else renderGameAccounts();
@@ -1014,6 +1394,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (acc) {
         acc.status = acc.status === 'Sold' ? 'Available' : 'Sold';
         saveState();
+        updateCartBadge();
         renderGameAccounts();
         showToast(`Marked as ${acc.status}`);
       }
@@ -1032,6 +1413,7 @@ document.addEventListener('DOMContentLoaded', () => {
       openConfirm('Delete Account', `Remove account #${accId} from your store?`, () => {
         state.accounts = state.accounts.filter(a => a.id !== accId);
         saveState();
+        updateCartBadge();
         renderGameAccounts();
         showToast('Account deleted');
       });
