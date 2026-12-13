@@ -1,27 +1,42 @@
 # Game Accounts Marketplace — Ayaz Aatish
 
-Modern, mobile-friendly game accounts storefront built for **GitHub Pages** with:
-- **Multi-Game Hub**: Showcases Dream Cricket 25, PUBG Mobile, Free Fire, Valorant, Call of Duty: Mobile, and Clash of Clans. Click any game to open its accounts.
-- **8-Screenshot Grid & Lightbox**: Full-screen image viewer with keyboard & arrow navigation.
-- **Pick Pics from Storage**: Upload screenshots directly from your phone or PC to add new games or accounts (saved in browser `localStorage`).
-- **Direct WhatsApp Ordering**: Pre-filled order messages sent to `+923268878899`.
+Modern, mobile-friendly **Light Pink & White** game accounts storefront built for **GitHub Pages**.
 
 ## Folder Structure
 ```text
 game-accounts-marketplace/
 ├── index.html
+├── README.md
 ├── css/
 │   └── styles.css
 ├── js/
-│   ├── data.js          # Edit games, accounts, prices & WhatsApp number here
-│   └── app.js
+│   ├── data.js                 # Default games, accounts, prices & WhatsApp settings
+│   └── app.js                  # Storefront logic, filters, wishlist, lightbox & admin
 └── images/
-    ├── covers/          # Game cover images (included)
-    ├── profile.jpg      # Put your profile picture here
-    └── acc1-img1.jpg    # Put your Dream Cricket 25 screenshots here (acc1-img1.jpg .. acc5-img8.jpg)
+    ├── profile/
+    │   └── profile.jpg         # Put your own profile photo here
+    ├── covers/                 # Separate folder for each game cover
+    │   ├── wcc2/cover.svg
+    │   ├── wcc3/cover.svg
+    │   ├── hillclimb/cover.svg
+    │   ├── dream-cricket-25/cover.svg
+    │   ├── sachin-saga/cover.svg
+    │   └── pubg-mobile/cover.svg
+    └── accounts/               # Separate folders for account screenshots
+        ├── wcc2/
+        ├── wcc3/
+        ├── hillclimb/
+        ├── dream-cricket-25/
+        ├── sachin-saga/
+        └── pubg-mobile/
 ```
 
+## Hidden Seller Admin Access (Hidden from Viewers)
+No admin button is visible to customers or visitors. To unlock Admin Mode (PIN: `5513744`):
+- **Desktop**: Press **`Ctrl + Shift + A`** anywhere on the page, or visit `?admin=1`.
+- **Mobile / Touch**: Tap the invisible corner trigger in the bottom-right footer (next to the WhatsApp number).
+
 ## Deploy to GitHub Pages
-1. Upload this entire folder to a GitHub repository.
-2. Put your `profile.jpg` and account screenshots (`acc1-img1.jpg` through `acc5-img8.jpg`) inside the `images/` folder.
+1. Upload this entire folder to your GitHub repository.
+2. Place your `profile.jpg` inside `images/profile/`.
 3. Go to **Settings → Pages → Deploy from branch (`main` / `root`)** and save.
