@@ -1,7 +1,8 @@
 """
-Pydroid 3 / Android Sync Script — Ayaz Aatish Marketplace
+Pydroid 3 / Android Sync Script — Game Accounts Marketplace (Ayaz Aatish)
 Converts a downloaded `ayaz-marketplace-backup-*.json` into real image files
-inside `images/covers/<game>/` and `images/accounts/<game>/`, and updates `js/data.js`.
+inside `images/profile/`, `images/covers/<game>/`, `images/accounts/<game>/`,
+and `images/currency/<game>/`, and updates `js/data.js`.
 Uses only Python built-in modules (no pip install required).
 """
 
@@ -95,6 +96,16 @@ def main():
             elif img:
                 new_imgs.append(img)
         acc["images"] = new_imgs
+
+    for pack in data.get("currencyPacks", []):
+        gid = re.sub(r"[^a-zA-Z0-9_-]", "-", pack.get("gameId", "other"))
+        pid = re.sub(r"[^a-zA-Z0-9_-]", "-", pack.get("id", "pack"))
+        img = pack.get("image", "")
+        if isinstance(img, str) and img.startswith("data:image/"):
+            rel = save_data_url(img, os.path.join(BASE_DIR, "images", "currency", gid, pid))
+            if rel:
+                pack["image"] = rel
+                saved_images += 1
 
     data_js_path = os.path.join(BASE_DIR, "js", "data.js")
     os.makedirs(os.path.dirname(data_js_path), exist_ok=True)

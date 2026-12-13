@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'ayaz_game_marketplace_v5';
+const STORAGE_KEY = 'ayaz_game_marketplace_v6';
 const WISHLIST_KEY = 'ayaz_game_wishlist_v1';
 const CART_KEY = 'ayaz_game_cart_v1';
 const ANALYTICS_KEY = 'ayaz_store_analytics_v1';
@@ -44,6 +44,7 @@ let selectedGameId = null;
 let activeCategory = 'All';
 let tempAccountImages = [];
 let tempGameCover = '';
+let tempCurrencyImage = '';
 let tempProfilePic = '';
 let confirmCallback = null;
 let lightboxImages = [];
@@ -98,7 +99,8 @@ function normalizeParsedState(parsed) {
     return {
       settings: { ...defaults.settings, ...(parsed.settings || {}) },
       games: parsed.games,
-      accounts: parsed.accounts
+      accounts: parsed.accounts,
+      currencyPacks: Array.isArray(parsed.currencyPacks) ? parsed.currencyPacks : defaults.currencyPacks
     };
   }
   return null;
@@ -385,6 +387,16 @@ function syncBranding() {
   }
 }
 
+function getAccountStock(acc) {
+  if (!acc || acc.status === 'Sold') return 0;
+  if (acc.stock === undefined || acc.stock === null || acc.stock === '') return 1;
+  return Math.max(0, parseInt(acc.stock, 10) || 0);
+}
+
+function isAccountSoldOut(acc) {
+  return !acc || acc.status === 'Sold' || getAccountStock(acc) <= 0;
+}
+
 function updateWishlistBadge() {
   wishlist = wishlist.filter(id => state.accounts.some(a => a.id === id));
   const badge = document.getElementById('wishlistCountBadge');
@@ -394,7 +406,7 @@ function updateWishlistBadge() {
 }
 
 function updateCartBadge() {
-  cart = cart.filter(id => state.accounts.some(a => a.id === id && a.status === 'Available'));
+  cart = cart.filter(id => state.accounts.some(a => a.id === id && !isAccountSoldOut(a)));
   saveArray(CART_KEY, cart);
   const badge = document.getElementById('cartCountBadge');
   if (!badge) return;
@@ -405,8 +417,8 @@ function updateCartBadge() {
 function addToCart(accountId) {
   const acc = state.accounts.find(a => a.id === accountId);
   if (!acc) return;
-  if (acc.status === 'Sold') {
-    showToast('This account is already sold.', 'error');
+  if (isAccountSoldOut(acc)) {
+    showToast('This account is out of stock.', 'error');
     return;
   }
   if (cart.includes(accountId)) {
@@ -451,12 +463,10 @@ function renderHub() {
   const searchEl = document.getElementById('globalSearchInput');
   const searchQ = searchEl ? searchEl.value.trim().toLowerCase() : '';
 
-  const availAccounts = state.accounts.filter(a => a.status === 'Available');
-  const soldAccounts = state.accounts.filter(a => a.status === 'Sold');
+  const availAccounts = state.accounts.filter(a => !isAccountSoldOut(a));
 
   document.getElementById('statGamesCount').textContent = state.games.length;
   document.getElementById('statAccountsCount').textContent = availAccounts.length;
-  document.getElementById('statSoldCount').textContent = soldAccounts.length;
 
   const categories = ['All', ...new Set(state.games.map(g => g.category))];
   document.getElementById('categoryFilterRow').innerHTML = categories.map(cat => {
@@ -497,7 +507,7 @@ function renderHub() {
     empty.classList.add('hidden');
     grid.innerHTML = filteredGames.map(game => {
       const gameAccs = state.accounts.filter(a => a.gameId === game.id);
-      const availAccs = gameAccs.filter(a => a.status === 'Available');
+      const availAccs = gameAccs.filter(a => !isAccountSoldOut(a));
       const minPrice = availAccs.length
         ? Math.min(...availAccs.map(a => getAccountPrice(a)))
         : (gameAccs.length ? Math.min(...gameAccs.map(a => getAccountPrice(a))) : 0);
@@ -542,14 +552,15 @@ function renderHub() {
   }
 
   renderFeaturedAccounts();
+  renderCurrencyPacks();
   if (window.lucide) lucide.createIcons();
 }
 
 function renderFeaturedAccounts() {
   const container = document.getElementById('featuredAccountsGrid');
   if (!container) return;
-  const starred = state.accounts.filter(a => a.status === 'Available' && a.featured);
-  const featured = starred.length ? starred : state.accounts.filter(a => a.status === 'Available').slice(0, 4);
+  const starred = state.accounts.filter(a => !isAccountSoldOut(a) && a.featured);
+  const featured = starred.length ? starred : state.accounts.filter(a => !isAccountSoldOut(a)).slice(0, 4);
   if (!featured.length) {
     container.innerHTML = '';
     return;
@@ -638,7 +649,8 @@ function renderAccountCardHtml(acc, compact = false) {
   const gameName = game ? game.name : 'Game Account';
   const fallbackCover = game ? game.cover : DEFAULT_COVERS.dc25;
   const pics = (acc.images && acc.images.length) ? acc.images : [fallbackCover];
-  const isSold = acc.status === 'Sold';
+  const stock = getAccountStock(acc);
+  const isSold = isAccountSoldOut(acc);
   const isSaved = wishlist.includes(acc.id);
   const inCart = cart.includes(acc.id);
   const waMsg = `Assalam o Alaikum! I want to buy ${gameName} — ${acc.title} (#${acc.id}) for ${formatAccountPrice(acc, true)}.`;
@@ -659,7 +671,10 @@ function renderAccountCardHtml(acc, compact = false) {
         <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
           <div>
             <h4 class="font-extrabold text-slate-800 text-sm sm:text-base line-clamp-2 leading-snug cursor-pointer hover:text-pink-600" data-view-account="${escapeHtml(acc.id)}">${escapeHtml(acc.title)}</h4>
-            <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(acc.rank)}</p>
+            <div class="flex items-center justify-between gap-2 mt-1">
+              <p class="text-xs text-slate-500 truncate">${escapeHtml(acc.rank)}</p>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${isSold ? 'bg-rose-100 text-rose-600' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">${isSold ? 'Out of Stock' : `Stock: ${stock}`}</span>
+            </div>
           </div>
           <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-pink-100">
             <span class="text-sm font-black text-pink-600">${formatAccountPrice(acc, true)}</span>
@@ -686,7 +701,8 @@ function renderAccountCardHtml(acc, compact = false) {
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="px-2 py-0.5 rounded-md bg-pink-50 text-pink-600 font-mono text-[11px] font-bold border border-pink-100">#${escapeHtml(acc.id)}</span>
-              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${isSold ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-white'}">${escapeHtml(acc.status)}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${isSold ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-white'}">${isSold ? 'Sold Out' : 'Available'}</span>
+              <span class="px-2 py-0.5 rounded-md ${isSold ? 'bg-rose-50 text-rose-600 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'} text-[11px] font-bold">Stock: ${stock}</span>
               <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-semibold">${escapeHtml(acc.rank)}</span>
             </div>
             <div class="flex items-center gap-2 shrink-0">
@@ -803,7 +819,7 @@ function renderGameAccounts() {
   if (deleteGameBtn) deleteGameBtn.classList.toggle('hidden', isAll);
 
   const gameAccs = isAll ? [...state.accounts] : state.accounts.filter(a => a.gameId === game.id);
-  const availCount = gameAccs.filter(a => a.status === 'Available').length;
+  const availCount = gameAccs.filter(a => !isAccountSoldOut(a)).length;
 
   if (isAll) {
     document.getElementById('selectedGameBanner').innerHTML = `
@@ -839,7 +855,8 @@ function renderGameAccounts() {
   const sortBy = document.getElementById('accountSortSelect').value;
 
   let list = gameAccs.filter(acc => {
-    if (statusF !== 'all' && acc.status !== statusF) return false;
+    if (statusF === 'Available' && isAccountSoldOut(acc)) return false;
+    if (statusF === 'Sold' && !isAccountSoldOut(acc)) return false;
     if (!q) return true;
     return (
       acc.id.toLowerCase().includes(q) ||
@@ -858,7 +875,7 @@ function renderGameAccounts() {
     list.sort((a, b) => {
       const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
       if (pinDiff !== 0) return pinDiff;
-      return (a.status === 'Available' ? 0 : 1) - (b.status === 'Available' ? 0 : 1);
+      return (isAccountSoldOut(a) ? 1 : 0) - (isAccountSoldOut(b) ? 1 : 0);
     });
   }
 
@@ -873,7 +890,87 @@ function renderGameAccounts() {
     grid.innerHTML = list.map(acc => renderAccountCardHtml(acc, false)).join('');
     attachImageFallbacks(grid);
   }
+  renderGameCurrencyPacks(isAll ? null : game.id);
   if (window.lucide) lucide.createIcons();
+}
+
+function renderCurrencyPackCardHtml(pack) {
+  const game = state.games.find(g => g.id === pack.gameId);
+  const gameName = game ? game.name : 'Game Top-Up';
+  const fallbackCover = game ? game.cover : (DEFAULT_COVERS['dream-cricket'] || '');
+  const imgSrc = sanitizeImageSrc(pack.image) || fallbackCover;
+
+  return `
+    <article class="rounded-3xl bg-white border border-pink-100 overflow-hidden card-glow flex flex-col justify-between shadow-sm">
+      <div>
+        <button type="button" data-lightbox-currency="${escapeHtml(pack.id)}" class="relative w-full aspect-[16/10] bg-pink-50 overflow-hidden group block focus:outline-none">
+          <img src="${escapeHtml(imgSrc)}" data-fallback="${escapeHtml(fallbackCover)}" alt="${escapeHtml(pack.title)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+          <div class="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent"></div>
+          <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 text-pink-600 text-[10px] font-extrabold shadow-sm">${escapeHtml(gameName)}</span>
+          <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-pink-500 text-white text-[10px] font-extrabold shadow-sm">Top-Up</span>
+          <span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/60 text-white text-[10px] font-bold flex items-center gap-1">
+            <i data-lucide="zoom-in" class="w-3 h-3"></i> View Pic
+          </span>
+        </button>
+
+        <div class="p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-pink-50 border border-pink-200 text-pink-600 text-[11px] font-bold">${escapeHtml(pack.currencyType || 'In-Game Currency')}</span>
+            ${Number(pack.startingPricePkr) > 0 ? `<span class="text-xs font-black text-slate-800">From ${formatPrice(pack.startingPricePkr, true, false)}</span>` : ''}
+          </div>
+          <h3 class="text-base sm:text-lg font-extrabold text-slate-800 leading-snug">${escapeHtml(pack.title)}</h3>
+          ${pack.badge ? `<div class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5">${escapeHtml(pack.badge)}</div>` : ''}
+          <div class="bg-pink-50/50 border border-pink-100 rounded-2xl p-3.5 text-xs sm:text-[13px] text-slate-700 leading-relaxed whitespace-pre-line max-h-64 overflow-y-auto">${escapeHtml(pack.description || '')}</div>
+        </div>
+      </div>
+
+      <div class="px-5 pb-5 pt-2 flex flex-wrap items-center gap-2">
+        <button type="button" data-order-currency="${escapeHtml(pack.id)}" class="flex-1 py-3 px-4 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-green-500/20 transition-colors">
+          <i data-lucide="gem" class="w-4 h-4"></i> Order for Your Account
+        </button>
+        <button type="button" data-edit-currency="${escapeHtml(pack.id)}" title="Edit Currency Pack" class="admin-only p-3 rounded-xl bg-pink-50 hover:bg-pink-100 text-slate-600 transition-colors">
+          <i data-lucide="pencil" class="w-4 h-4"></i>
+        </button>
+        <button type="button" data-delete-currency="${escapeHtml(pack.id)}" title="Delete Currency Pack" class="admin-only p-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </article>
+  `;
+}
+
+function renderCurrencyPacks() {
+  const section = document.getElementById('currencyPacksSection');
+  const grid = document.getElementById('currencyPacksGrid');
+  if (!section || !grid) return;
+  const packs = state.currencyPacks || [];
+  if (!packs.length && !isAdmin) {
+    section.classList.add('hidden');
+    grid.innerHTML = '';
+    return;
+  }
+  section.classList.remove('hidden');
+  if (!packs.length) {
+    grid.innerHTML = '<div class="col-span-full text-center py-8 glass rounded-3xl text-xs text-slate-500">No currency packs yet. Click "Add Currency Pack" to create one.</div>';
+    return;
+  }
+  grid.innerHTML = packs.map(p => renderCurrencyPackCardHtml(p)).join('');
+  attachImageFallbacks(grid);
+}
+
+function renderGameCurrencyPacks(gameId) {
+  const wrap = document.getElementById('gameCurrencyPacksWrap');
+  const grid = document.getElementById('gameCurrencyPacksGrid');
+  if (!wrap || !grid) return;
+  const packs = (state.currencyPacks || []).filter(p => !gameId || p.gameId === gameId);
+  if (!packs.length) {
+    wrap.classList.add('hidden');
+    grid.innerHTML = '';
+    return;
+  }
+  wrap.classList.remove('hidden');
+  grid.innerHTML = packs.map(p => renderCurrencyPackCardHtml(p)).join('');
+  attachImageFallbacks(grid);
 }
 
 function openAccountDetailModal(accountId) {
@@ -888,7 +985,8 @@ function openAccountDetailModal(accountId) {
   const gameName = game ? game.name : 'Game Account';
   const fallbackCover = game ? game.cover : DEFAULT_COVERS.dc25;
   const pics = (acc.images && acc.images.length) ? acc.images : [fallbackCover];
-  const isSold = acc.status === 'Sold';
+  const stock = getAccountStock(acc);
+  const isSold = isAccountSoldOut(acc);
   const inCart = cart.includes(acc.id);
   const waMsg = `Assalam o Alaikum! I want to buy ${gameName} — ${acc.title} (#${acc.id}) for ${formatAccountPrice(acc, true)}.`;
 
@@ -900,7 +998,7 @@ function openAccountDetailModal(accountId) {
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-700 text-xs font-bold">${escapeHtml(gameName)}</span>
             <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-mono text-xs font-bold">#${escapeHtml(acc.id)}</span>
-            <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold ${isSold ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-white'}">${escapeHtml(acc.status)}</span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold ${isSold ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-white'}">${isSold ? 'Sold Out' : 'Available'}</span>
           </div>
           <div class="px-3.5 py-1.5 rounded-2xl bg-pink-50 border border-pink-200 text-pink-600 font-black text-base sm:text-xl whitespace-nowrap">
             ${formatAccountPrice(acc, true)}
@@ -908,7 +1006,7 @@ function openAccountDetailModal(accountId) {
         </div>
         <div>
           <h2 class="text-xl sm:text-2xl font-black text-slate-800 leading-snug">${escapeHtml(acc.title)}</h2>
-          <p class="text-xs font-semibold text-slate-500 mt-1">Rank / Level: <strong class="text-slate-700">${escapeHtml(acc.rank)}</strong></p>
+          <p class="text-xs font-semibold text-slate-500 mt-1">Rank / Level: <strong class="text-slate-700">${escapeHtml(acc.rank)}</strong> • Stock: <strong class="${isSold ? 'text-rose-600' : 'text-emerald-600'}">${isSold ? '0 (Out of Stock)' : stock}</strong></p>
         </div>
       </div>
 
@@ -958,7 +1056,7 @@ function openAccountDetailModal(accountId) {
 
 function openCartModal() {
   const container = document.getElementById('cartBody');
-  const cartAccs = cart.map(id => state.accounts.find(a => a.id === id && a.status === 'Available')).filter(Boolean);
+  const cartAccs = cart.map(id => state.accounts.find(a => a.id === id && !isAccountSoldOut(a))).filter(Boolean);
 
   if (!cartAccs.length) {
     container.innerHTML = `
@@ -1209,6 +1307,7 @@ function openAccountForm(accountId = null, presetGameId = null) {
     document.getElementById('accPriceBdtInput').value = p.BDT || '';
     document.getElementById('accPriceUsdInput').value = p.USDT ?? p.USD ?? '';
     document.getElementById('accRankInput').value = acc.rank;
+    document.getElementById('accStockInput').value = getAccountStock(acc);
     document.getElementById('accStatusInput').value = acc.status || 'Available';
     document.getElementById('accFeaturedInput').checked = Boolean(acc.featured);
     document.getElementById('accPinnedInput').checked = Boolean(acc.pinned);
@@ -1219,6 +1318,7 @@ function openAccountForm(accountId = null, presetGameId = null) {
     document.getElementById('accountFormTitle').textContent = 'Add New Account';
     document.getElementById('accEditId').value = '';
     document.getElementById('accountForm').reset();
+    document.getElementById('accStockInput').value = 1;
     document.getElementById('accFeaturedInput').checked = false;
     document.getElementById('accPinnedInput').checked = false;
     if (presetGameId) select.value = presetGameId;
@@ -1251,6 +1351,63 @@ function openGameForm(gameId = null) {
     document.getElementById('gameCoverPreviewWrap').classList.add('hidden');
   }
   document.getElementById('gameFormModal').classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+}
+
+
+function openCurrencyForm(packId = null, presetGameId = null) {
+  const select = document.getElementById('currGameSelect');
+  select.innerHTML = state.games.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
+
+  if (packId) {
+    const pack = (state.currencyPacks || []).find(p => p.id === packId);
+    if (!pack) return;
+    document.getElementById('currencyFormTitle').textContent = 'Edit Currency Pack';
+    document.getElementById('currEditId').value = pack.id;
+    select.value = pack.gameId;
+    document.getElementById('currTitleInput').value = pack.title || '';
+    document.getElementById('currTypeInput').value = pack.currencyType || '';
+    document.getElementById('currPricePkrInput').value = pack.startingPricePkr ?? 0;
+    document.getElementById('currBadgeInput').value = pack.badge || '';
+    document.getElementById('currDescInput').value = pack.description || '';
+    tempCurrencyImage = pack.image || '';
+    if (tempCurrencyImage) {
+      document.getElementById('currImagePreviewImg').src = tempCurrencyImage;
+      document.getElementById('currImagePreviewWrap').classList.remove('hidden');
+    } else {
+      document.getElementById('currImagePreviewWrap').classList.add('hidden');
+    }
+  } else {
+    document.getElementById('currencyFormTitle').textContent = 'Add Currency / Top-Up Pack';
+    document.getElementById('currEditId').value = '';
+    document.getElementById('currencyForm').reset();
+    if (presetGameId) select.value = presetGameId;
+    tempCurrencyImage = '';
+    document.getElementById('currImagePreviewWrap').classList.add('hidden');
+  }
+
+  document.getElementById('currencyFormModal').classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+}
+
+function openCurrencyOrderModal(packId) {
+  const pack = (state.currencyPacks || []).find(p => p.id === packId);
+  if (!pack) return;
+  const game = state.games.find(g => g.id === pack.gameId);
+  document.getElementById('currOrderPackId').value = pack.id;
+  document.getElementById('currOrderGameBadge').textContent = `${game ? game.name : 'Game'} • ${pack.currencyType || 'Top-Up'}`;
+  document.getElementById('currOrderPackTitle').textContent = pack.title;
+  document.getElementById('currOrderTierInput').value = '';
+  document.getElementById('currOrderAccountInput').value = '';
+  document.getElementById('currOrderBuyerName').value = '';
+
+  const pmSelect = document.getElementById('currOrderPaymentMethod');
+  if (currentCurrency === 'INR') pmSelect.value = 'PhonePe / GPay / Paytm';
+  else if (currentCurrency === 'BDT') pmSelect.value = 'bKash / Nagad';
+  else if (currentCurrency === 'USDT') pmSelect.value = 'Binance USDT';
+  else pmSelect.value = 'Easypaisa';
+
+  document.getElementById('currencyOrderModal').classList.remove('hidden');
   if (window.lucide) lucide.createIcons();
 }
 
@@ -1351,7 +1508,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('addGameBtnHero').addEventListener('click', () => openGameForm(null));
   document.getElementById('addAccountQuickBtn').addEventListener('click', () => openAccountForm(null, state.games[0]?.id));
+  document.getElementById('addCurrencyQuickBtn').addEventListener('click', () => openCurrencyForm(null, state.games[0]?.id));
+  document.getElementById('addCurrencySectionBtn').addEventListener('click', () => openCurrencyForm(null, state.games[0]?.id));
   document.getElementById('addAccountInGameBtn').addEventListener('click', () => openAccountForm(null, selectedGameId || state.games[0]?.id));
+  document.getElementById('addCurrencyInGameBtn').addEventListener('click', () => openCurrencyForm(null, selectedGameId || state.games[0]?.id));
   document.getElementById('emptyAddAccountBtn').addEventListener('click', () => openAccountForm(null, selectedGameId || state.games[0]?.id));
   document.getElementById('editCurrentGameBtn').addEventListener('click', () => openGameForm(selectedGameId));
 
@@ -1464,8 +1624,9 @@ document.addEventListener('DOMContentLoaded', () => {
     reader.onload = (ev) => {
       try {
         const parsed = JSON.parse(ev.target.result);
-        if (parsed && Array.isArray(parsed.games) && Array.isArray(parsed.accounts)) {
-          state = parsed;
+        const norm = normalizeParsedState(parsed);
+        if (norm) {
+          state = norm;
           saveState();
           document.getElementById('settingsModal').classList.add('hidden');
           openHubView();
@@ -1597,7 +1758,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (toggleSoldBtn) {
       const acc = state.accounts.find(a => a.id === toggleSoldBtn.dataset.toggleSold);
       if (acc) {
-        acc.status = acc.status === 'Sold' ? 'Available' : 'Sold';
+        if (isAccountSoldOut(acc)) {
+          acc.status = 'Available';
+          acc.stock = Math.max(1, parseInt(acc.stock, 10) || 1);
+        } else {
+          acc.status = 'Sold';
+          acc.stock = 0;
+        }
         saveState();
         updateCartBadge();
         renderGameAccounts();
@@ -1725,6 +1892,49 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    const orderCurrBtn = e.target.closest('[data-order-currency]');
+    if (orderCurrBtn) {
+      openCurrencyOrderModal(orderCurrBtn.dataset.orderCurrency);
+      return;
+    }
+
+    const editCurrBtn = e.target.closest('[data-edit-currency]');
+    if (editCurrBtn) {
+      openCurrencyForm(editCurrBtn.dataset.editCurrency);
+      return;
+    }
+
+    const delCurrBtn = e.target.closest('[data-delete-currency]');
+    if (delCurrBtn) {
+      const packId = delCurrBtn.dataset.deleteCurrency;
+      openConfirm('Delete Currency Pack', 'Remove this currency price list from your store?', () => {
+        state.currencyPacks = (state.currencyPacks || []).filter(p => p.id !== packId);
+        saveState();
+        if (currentView === 'hub') renderHub();
+        else renderGameAccounts();
+        showToast('Currency pack deleted');
+      });
+      return;
+    }
+
+    const lbCurrBtn = e.target.closest('[data-lightbox-currency]');
+    if (lbCurrBtn) {
+      const pack = (state.currencyPacks || []).find(p => p.id === lbCurrBtn.dataset.lightboxCurrency);
+      if (pack) {
+        const game = state.games.find(g => g.id === pack.gameId);
+        const src = sanitizeImageSrc(pack.image) || (game ? game.cover : '');
+        if (src) {
+          lightboxImages = [src];
+          lightboxIndex = 0;
+          lightboxTitle = pack.title || 'Currency Price List';
+          updateLightboxView();
+          document.getElementById('lightboxModal').classList.remove('hidden');
+          if (window.lucide) lucide.createIcons();
+        }
+      }
+      return;
+    }
+
     const closeModalBtn = e.target.closest('[data-close-modal]');
     if (closeModalBtn) {
       document.getElementById(closeModalBtn.dataset.closeModal).classList.add('hidden');
@@ -1778,7 +1988,10 @@ document.addEventListener('DOMContentLoaded', () => {
       ...(priceUsdt > 0 ? { USDT: priceUsdt } : {})
     };
     const rank = document.getElementById('accRankInput').value.trim();
-    const status = document.getElementById('accStatusInput').value;
+    const rawStock = Math.max(0, parseInt(document.getElementById('accStockInput').value, 10) || 0);
+    let status = document.getElementById('accStatusInput').value;
+    const stock = status === 'Sold' ? 0 : rawStock;
+    if (stock === 0) status = 'Sold';
     const featured = document.getElementById('accFeaturedInput').checked;
     const pinned = document.getElementById('accPinnedInput').checked;
     const description = document.getElementById('accDescInput').value.trim();
@@ -1788,13 +2001,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (editId) {
       const idx = state.accounts.findIndex(a => a.id === editId);
       if (idx !== -1) {
-        state.accounts[idx] = { ...state.accounts[idx], gameId, title, price, prices, rank, status, featured, pinned, description, tags, images };
+        state.accounts[idx] = { ...state.accounts[idx], gameId, title, price, prices, stock, rank, status, featured, pinned, description, tags, images };
       }
       showToast('Account updated!');
     } else {
       const prefix = gameId.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'ACC';
       const newId = `${prefix}-${Math.floor(100 + Math.random() * 900)}`;
-      state.accounts.unshift({ id: newId, gameId, title, price, prices, rank, status, featured, pinned, description, tags, images });
+      state.accounts.unshift({ id: newId, gameId, title, price, prices, stock, rank, status, featured, pinned, description, tags, images });
       showToast('New account added!');
     }
 
@@ -1831,6 +2044,71 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('gameFormModal').classList.add('hidden');
     if (currentView === 'game' || currentView === 'all') renderGameAccounts();
     else renderHub();
+  });
+
+  document.getElementById('currImageInput').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      tempCurrencyImage = await compressImageFile(file, 1000, 0.82);
+      document.getElementById('currImagePreviewImg').src = tempCurrencyImage;
+      document.getElementById('currImagePreviewWrap').classList.remove('hidden');
+      showToast('Currency image loaded!');
+    } catch (err) {
+      showToast('Failed to load currency image.', 'error');
+    }
+    e.target.value = '';
+  });
+
+  document.getElementById('currencyForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!Array.isArray(state.currencyPacks)) state.currencyPacks = [];
+    const editId = document.getElementById('currEditId').value;
+    const gameId = document.getElementById('currGameSelect').value;
+    const game = state.games.find(g => g.id === gameId);
+    const title = document.getElementById('currTitleInput').value.trim();
+    const currencyType = document.getElementById('currTypeInput').value.trim();
+    const startingPricePkr = Math.max(0, Number(document.getElementById('currPricePkrInput').value) || 0);
+    const badge = document.getElementById('currBadgeInput').value.trim();
+    const description = document.getElementById('currDescInput').value.trim();
+    const image = tempCurrencyImage || (game ? game.cover : (DEFAULT_COVERS['dream-cricket'] || ''));
+
+    if (editId) {
+      const idx = state.currencyPacks.findIndex(p => p.id === editId);
+      if (idx !== -1) {
+        state.currencyPacks[idx] = { ...state.currencyPacks[idx], gameId, title, currencyType, startingPricePkr, badge, description, image };
+      }
+      showToast('Currency pack updated!');
+    } else {
+      const prefix = gameId.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'CURR';
+      const newId = `CURR-${prefix}-${Math.floor(100 + Math.random() * 900)}`;
+      state.currencyPacks.unshift({ id: newId, gameId, title, currencyType, startingPricePkr, badge, description, image });
+      showToast('Currency pack added!');
+    }
+
+    saveState();
+    document.getElementById('currencyFormModal').classList.add('hidden');
+    if (currentView === 'hub') renderHub();
+    else renderGameAccounts();
+  });
+
+  document.getElementById('currencyOrderForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const packId = document.getElementById('currOrderPackId').value;
+    const pack = (state.currencyPacks || []).find(p => p.id === packId);
+    if (!pack) return;
+    const game = state.games.find(g => g.id === pack.gameId);
+    const tier = document.getElementById('currOrderTierInput').value.trim();
+    const accountId = document.getElementById('currOrderAccountInput').value.trim();
+    const buyer = document.getElementById('currOrderBuyerName').value.trim() || 'Customer';
+    const payment = document.getElementById('currOrderPaymentMethod').value;
+
+    analytics.orderClicks = (analytics.orderClicks || 0) + 1;
+    saveAnalytics();
+
+    const msg = `Assalam o Alaikum! I want to order In-Game Currency Top-Up for my own account:\n\nGame: ${game ? game.name : pack.gameId}\nPack: ${pack.title}\nPackage Wanted: ${tier}\nMy Game ID / Email: ${accountId}\nBuyer Name: ${buyer}\nPayment Method: ${payment}`;
+    window.open(buildWhatsappUrl(msg), '_blank', 'noopener,noreferrer');
+    document.getElementById('currencyOrderModal').classList.add('hidden');
   });
 
   document.getElementById('settingProfileInput').addEventListener('change', async (e) => {
