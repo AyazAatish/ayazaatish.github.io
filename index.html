@@ -55,9 +55,9 @@
         <!-- Currency Switcher -->
         <select id="currencySelect" aria-label="Display Currency" class="px-2 sm:px-2.5 py-2 rounded-xl bg-white hover:bg-pink-50 border border-pink-200 text-slate-700 text-xs font-bold focus:outline-none focus:border-pink-500 shadow-sm cursor-pointer">
           <option value="PKR">PKR</option>
-          <option value="USD">USD</option>
           <option value="INR">INR</option>
           <option value="BDT">BDT</option>
+          <option value="USDT">USDT</option>
         </select>
 
         <!-- Saved / Wishlist -->
@@ -455,14 +455,29 @@
           <input id="accPicsInput" type="file" accept="image/*" multiple class="hidden" />
           <div id="accPicsPreview" class="grid grid-cols-4 gap-2 mt-3"></div>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">Title *</label>
-            <input id="accTitleInput" type="text" required placeholder="e.g. WCC3 Pro Edition" class="w-full px-3.5 py-2 rounded-xl bg-white border border-pink-200 text-sm text-slate-800 focus:outline-none focus:border-pink-500" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">Price (PKR) *</label>
-            <input id="accPriceInput" type="number" min="0" required placeholder="5000" class="w-full px-3.5 py-2 rounded-xl bg-white border border-pink-200 text-sm text-slate-800 focus:outline-none focus:border-pink-500" />
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Account Title *</label>
+          <input id="accTitleInput" type="text" required placeholder="e.g. WCC3 Pro Edition" class="w-full px-3.5 py-2 rounded-xl bg-white border border-pink-200 text-sm text-slate-800 focus:outline-none focus:border-pink-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1.5">Prices by Country / Currency</label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div>
+              <label class="block text-[10px] font-bold text-pink-600 mb-1">PKR (Pakistan) *</label>
+              <input id="accPricePkrInput" type="number" min="0" required placeholder="5000" class="w-full px-3 py-2 rounded-xl bg-white border border-pink-200 text-sm text-slate-800 focus:outline-none focus:border-pink-500" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-1">INR (India)</label>
+              <input id="accPriceInrInput" type="number" min="0" placeholder="Auto" class="w-full px-3 py-2 rounded-xl bg-white border border-pink-200 text-sm text-slate-800 focus:outline-none focus:border-pink-500" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-1">BDT (Bangladesh)</label>
+              <input id="accPriceBdtInput" type="number" min="0" placeholder="Auto" class="w-full px-3 py-2 rounded-xl bg-white border border-pink-200 text-sm text-slate-800 focus:outline-none focus:border-pink-500" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-1">USDT (Global)</label>
+              <input id="accPriceUsdInput" type="number" min="0" step="0.01" placeholder="Auto" class="w-full px-3 py-2 rounded-xl bg-white border border-pink-200 text-sm text-slate-800 focus:outline-none focus:border-pink-500" />
+            </div>
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">

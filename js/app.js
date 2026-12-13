@@ -10,17 +10,36 @@ const ADMIN_PIN = '5513744';
 
 const CURRENCY_RATES = {
   PKR: { symbol: 'Rs. ', rate: 1, suffix: ' PKR' },
-  USD: { symbol: '$', rate: 0.0036, suffix: ' USD' },
   INR: { symbol: '₹', rate: 0.30, suffix: ' INR' },
-  BDT: { symbol: '৳', rate: 0.43, suffix: ' BDT' }
+  BDT: { symbol: '৳', rate: 0.43, suffix: ' BDT' },
+  USDT: { symbol: '$', rate: 0.0036, suffix: ' USDT' }
 };
+
+function getTimezoneCurrency() {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (tz === 'Asia/Karachi') return 'PKR';
+    if (tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta') return 'INR';
+    if (tz === 'Asia/Dhaka') return 'BDT';
+    if (tz) return 'USDT';
+  } catch (e) {}
+  return 'PKR';
+}
+
+function mapCountryToCurrency(countryCode) {
+  const code = String(countryCode || '').toUpperCase();
+  if (code === 'PK') return 'PKR';
+  if (code === 'IN') return 'INR';
+  if (code === 'BD') return 'BDT';
+  return 'USDT';
+}
 
 let state = loadState();
 let wishlist = loadArray(WISHLIST_KEY);
 let cart = loadArray(CART_KEY);
 let recentlyViewed = loadArray(RECENT_KEY);
 let analytics = loadAnalytics();
-let currentCurrency = localStorage.getItem(CURRENCY_KEY) || 'PKR';
+let currentCurrency = localStorage.getItem(CURRENCY_KEY) || getTimezoneCurrency();
 let isAdmin = sessionStorage.getItem(ADMIN_SESSION_KEY) === '1';
 let currentView = 'hub'; // 'hub' | 'game' | 'all'
 let selectedGameId = null;
@@ -167,14 +186,35 @@ function cleanPhoneDigits(phone) {
   return String(phone || '+923268878899').replace(/[^0-9]/g, '');
 }
 
-function formatPrice(pkrAmount, includeSuffix = false) {
-  const base = Number(pkrAmount) || 0;
+function getAccountPrice(acc, currency = currentCurrency) {
+  if (!acc) return 0;
+  const prices = acc.prices || {};
+  const direct = currency === 'USDT' ? (prices.USDT ?? prices.USD) : prices[currency];
+  if (Number(direct) > 0) {
+    return Number(direct);
+  }
+  const basePkr = Number(acc.price) || Number(prices.PKR) || 0;
+  const cfg = CURRENCY_RATES[currency] || CURRENCY_RATES.PKR;
+  if (currency === 'PKR') return Math.round(basePkr);
+  if (currency === 'USDT') return Number((basePkr * cfg.rate).toFixed(2));
+  return Math.round(basePkr * cfg.rate);
+}
+
+function formatPrice(amount, includeSuffix = false, alreadyConverted = false) {
+  const val = Number(amount) || 0;
   const cfg = CURRENCY_RATES[currentCurrency] || CURRENCY_RATES.PKR;
-  const converted = currentCurrency === 'PKR' ? Math.round(base) : (base * cfg.rate);
+  const finalVal = alreadyConverted
+    ? val
+    : (currentCurrency === 'PKR' ? Math.round(val) : (currentCurrency === 'USDT' ? Number((val * cfg.rate).toFixed(2)) : Math.round(val * cfg.rate)));
+  const isFloat = currentCurrency === 'USDT' && finalVal % 1 !== 0;
   const formatted = currentCurrency === 'PKR'
-    ? converted.toLocaleString('en-PK')
-    : converted.toLocaleString('en-US', { minimumFractionDigits: currentCurrency === 'USD' ? 2 : 0, maximumFractionDigits: currentCurrency === 'USD' ? 2 : 0 });
+    ? Math.round(finalVal).toLocaleString('en-PK')
+    : finalVal.toLocaleString('en-US', { minimumFractionDigits: isFloat ? 2 : 0, maximumFractionDigits: currentCurrency === 'USDT' ? 2 : 0 });
   return `${cfg.symbol}${formatted}${includeSuffix ? cfg.suffix : ''}`;
+}
+
+function formatAccountPrice(acc, includeSuffix = true) {
+  return formatPrice(getAccountPrice(acc, currentCurrency), includeSuffix, true);
 }
 
 function buildWhatsappUrl(message) {
@@ -389,8 +429,8 @@ function renderHub() {
       const gameAccs = state.accounts.filter(a => a.gameId === game.id);
       const availAccs = gameAccs.filter(a => a.status === 'Available');
       const minPrice = availAccs.length
-        ? Math.min(...availAccs.map(a => Number(a.price) || 0))
-        : (gameAccs.length ? Math.min(...gameAccs.map(a => Number(a.price) || 0)) : 0);
+        ? Math.min(...availAccs.map(a => getAccountPrice(a)))
+        : (gameAccs.length ? Math.min(...gameAccs.map(a => getAccountPrice(a))) : 0);
 
       return `
         <article data-open-game="${escapeHtml(game.id)}" class="group cursor-pointer rounded-3xl bg-white border border-pink-100 overflow-hidden card-glow flex flex-col shadow-sm">
@@ -416,7 +456,7 @@ function renderHub() {
             <div class="flex items-center justify-between pt-3.5 border-t border-pink-100">
               <div>
                 <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Starting from</span>
-                <span class="text-base font-extrabold text-slate-800">${gameAccs.length ? formatPrice(minPrice, true) : 'Coming Soon'}</span>
+                <span class="text-base font-extrabold text-slate-800">${gameAccs.length ? formatPrice(minPrice, true, true) : 'Coming Soon'}</span>
               </div>
               <span class="px-3.5 py-2 rounded-xl bg-pink-50 group-hover:bg-pink-500 group-hover:text-white text-pink-600 text-xs font-bold flex items-center gap-1.5 transition-colors">
                 Browse IDs
@@ -531,7 +571,7 @@ function renderAccountCardHtml(acc, compact = false) {
   const isSold = acc.status === 'Sold';
   const isSaved = wishlist.includes(acc.id);
   const inCart = cart.includes(acc.id);
-  const waMsg = `Assalam o Alaikum! I want to buy ${gameName} — ${acc.title} (#${acc.id}) for ${formatPrice(acc.price, true)}.`;
+  const waMsg = `Assalam o Alaikum! I want to buy ${gameName} — ${acc.title} (#${acc.id}) for ${formatAccountPrice(acc, true)}.`;
   const waUrl = buildWhatsappUrl(waMsg);
 
   if (compact) {
@@ -552,7 +592,7 @@ function renderAccountCardHtml(acc, compact = false) {
             <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(acc.rank)}</p>
           </div>
           <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-pink-100">
-            <span class="text-sm font-black text-pink-600">${formatPrice(acc.price, true)}</span>
+            <span class="text-sm font-black text-pink-600">${formatAccountPrice(acc, true)}</span>
             <div class="flex items-center gap-1.5">
               ${!isSold ? `
                 <button type="button" data-add-cart="${escapeHtml(acc.id)}" class="px-2.5 py-1.5 rounded-xl ${inCart ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-pink-500 hover:bg-pink-600 text-white'} text-[11px] font-bold transition-colors">
@@ -587,7 +627,7 @@ function renderAccountCardHtml(acc, compact = false) {
               <i data-lucide="heart" class="w-4 h-4 ${isSaved ? 'fill-pink-500 text-pink-500' : 'text-slate-500'}"></i>
             </button>
             <span class="px-3.5 py-1.5 rounded-full bg-pink-50 border border-pink-200 text-pink-600 font-black text-base inline-block">
-              ${formatPrice(acc.price, true)}
+              ${formatAccountPrice(acc, true)}
             </span>
           </div>
         </div>
@@ -715,9 +755,9 @@ function renderGameAccounts() {
   });
 
   if (sortBy === 'price-asc') {
-    list.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
+    list.sort((a, b) => getAccountPrice(a) - getAccountPrice(b));
   } else if (sortBy === 'price-desc') {
-    list.sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
+    list.sort((a, b) => getAccountPrice(b) - getAccountPrice(a));
   } else {
     list.sort((a, b) => (a.status === 'Available' ? 0 : 1) - (b.status === 'Available' ? 0 : 1));
   }
@@ -752,7 +792,7 @@ function openAccountDetailModal(accountId) {
   const pics = (acc.images && acc.images.length) ? acc.images : [fallbackCover];
   const isSold = acc.status === 'Sold';
   const inCart = cart.includes(acc.id);
-  const waMsg = `Assalam o Alaikum! I want to buy ${gameName} — ${acc.title} (#${acc.id}) for ${formatPrice(acc.price, true)}.`;
+  const waMsg = `Assalam o Alaikum! I want to buy ${gameName} — ${acc.title} (#${acc.id}) for ${formatAccountPrice(acc, true)}.`;
 
   const body = document.getElementById('accountDetailBody');
   body.innerHTML = `
@@ -769,7 +809,7 @@ function openAccountDetailModal(accountId) {
         </div>
         <div class="text-right">
           <div class="px-4 py-2 rounded-2xl bg-pink-50 border border-pink-200 text-pink-600 font-black text-xl">
-            ${formatPrice(acc.price, true)}
+            ${formatAccountPrice(acc, true)}
           </div>
         </div>
       </div>
@@ -831,7 +871,7 @@ function openCartModal() {
       </div>
     `;
   } else {
-    const totalPkr = cartAccs.reduce((sum, a) => sum + (Number(a.price) || 0), 0);
+    const totalAmount = cartAccs.reduce((sum, a) => sum + getAccountPrice(a), 0);
     container.innerHTML = `
       <div class="space-y-3 max-h-[38vh] overflow-y-auto pr-1">
         ${cartAccs.map(acc => {
@@ -841,7 +881,7 @@ function openCartModal() {
               <div class="min-w-0">
                 <span class="text-[10px] font-bold text-pink-600 uppercase">${escapeHtml(game ? game.name : '')} • #${escapeHtml(acc.id)}</span>
                 <h4 class="font-bold text-sm text-slate-800 truncate">${escapeHtml(acc.title)}</h4>
-                <span class="text-xs font-extrabold text-pink-600">${formatPrice(acc.price, true)}</span>
+                <span class="text-xs font-extrabold text-pink-600">${formatAccountPrice(acc, true)}</span>
               </div>
               <button type="button" data-remove-cart="${escapeHtml(acc.id)}" class="p-1.5 rounded-lg bg-rose-50 text-rose-500 hover:bg-rose-100 shrink-0" title="Remove from cart">
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
@@ -854,7 +894,7 @@ function openCartModal() {
       <form id="cartOrderForm" class="mt-4 pt-4 border-t border-pink-100 space-y-3">
         <div class="flex items-center justify-between bg-pink-50 px-4 py-3 rounded-2xl border border-pink-200">
           <span class="text-xs font-bold text-slate-600">Total (${cartAccs.length} account${cartAccs.length > 1 ? 's' : ''})</span>
-          <span class="text-lg font-black text-pink-600">${formatPrice(totalPkr, true)}</span>
+          <span class="text-lg font-black text-pink-600">${formatPrice(totalAmount, true, true)}</span>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -865,12 +905,12 @@ function openCartModal() {
           <div>
             <label class="block text-[11px] font-bold text-slate-600 mb-1">Payment Method</label>
             <select id="orderPaymentMethod" class="w-full px-3 py-2 rounded-xl bg-white border border-pink-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-pink-500">
-              <option value="Easypaisa">Easypaisa (PK)</option>
+              <option value="Easypaisa" ${currentCurrency === 'PKR' ? 'selected' : ''}>Easypaisa (PK)</option>
               <option value="JazzCash">JazzCash (PK)</option>
               <option value="Bank Transfer">Bank Transfer (PK)</option>
-              <option value="PhonePe / GPay / Paytm">PhonePe / GPay / Paytm (IN)</option>
-              <option value="bKash / Nagad">bKash / Nagad (BD)</option>
-              <option value="Binance USDT">Binance USDT (Global)</option>
+              <option value="PhonePe / GPay / Paytm" ${currentCurrency === 'INR' ? 'selected' : ''}>PhonePe / GPay / Paytm (IN)</option>
+              <option value="bKash / Nagad" ${currentCurrency === 'BDT' ? 'selected' : ''}>bKash / Nagad (BD)</option>
+              <option value="Binance USDT" ${currentCurrency === 'USDT' ? 'selected' : ''}>Binance USDT (Global)</option>
             </select>
           </div>
         </div>
@@ -891,8 +931,8 @@ function openCartModal() {
       const orderId = 'ORD-' + Math.floor(1000 + Math.random() * 9000);
       const buyer = document.getElementById('orderBuyerName').value.trim() || 'Customer';
       const method = document.getElementById('orderPaymentMethod').value;
-      const lines = cartAccs.map((a, i) => `${i + 1}. #${a.id} — ${a.title} (${formatPrice(a.price, true)})`).join('\n');
-      return `Assalam o Alaikum! New Order ${orderId}\nBuyer: ${buyer}\nPayment: ${method}\n\nAccounts:\n${lines}\n\nTotal: ${formatPrice(totalPkr, true)}`;
+      const lines = cartAccs.map((a, i) => `${i + 1}. #${a.id} — ${a.title} (${formatAccountPrice(a, true)})`).join('\n');
+      return `Assalam o Alaikum! New Order ${orderId}\nBuyer: ${buyer}\nPayment: ${method}\n\nAccounts:\n${lines}\n\nTotal: ${formatPrice(totalAmount, true, true)}`;
     };
 
     document.getElementById('cartOrderForm').addEventListener('submit', (e) => {
@@ -924,7 +964,7 @@ function openWishlistModal() {
       </div>
     `;
   } else {
-    const summaryLines = savedAccs.map(a => `• #${a.id} ${a.title} (${formatPrice(a.price, true)})`).join('\n');
+    const summaryLines = savedAccs.map(a => `• #${a.id} ${a.title} (${formatAccountPrice(a, true)})`).join('\n');
     const waAllUrl = buildWhatsappUrl(`Assalam o Alaikum! I am interested in these saved accounts:\n${summaryLines}`);
     container.innerHTML = `
       <div class="space-y-3 max-h-[55vh] overflow-y-auto pr-1">
@@ -935,7 +975,7 @@ function openWishlistModal() {
               <div class="min-w-0">
                 <span class="text-[10px] font-bold text-pink-600 uppercase">${escapeHtml(game ? game.name : '')} • #${escapeHtml(acc.id)}</span>
                 <h4 class="font-bold text-sm text-slate-800 truncate">${escapeHtml(acc.title)}</h4>
-                <span class="text-xs font-extrabold text-pink-600">${formatPrice(acc.price, true)}</span>
+                <span class="text-xs font-extrabold text-pink-600">${formatAccountPrice(acc, true)}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button type="button" data-view-account="${escapeHtml(acc.id)}" class="px-2.5 py-1.5 rounded-lg bg-white border border-pink-200 text-xs font-bold text-slate-700 hover:bg-pink-50">View</button>
@@ -1057,7 +1097,11 @@ function openAccountForm(accountId = null, presetGameId = null) {
     document.getElementById('accEditId').value = acc.id;
     select.value = acc.gameId;
     document.getElementById('accTitleInput').value = acc.title;
-    document.getElementById('accPriceInput').value = acc.price;
+    const p = acc.prices || {};
+    document.getElementById('accPricePkrInput').value = p.PKR ?? acc.price ?? '';
+    document.getElementById('accPriceInrInput').value = p.INR || '';
+    document.getElementById('accPriceBdtInput').value = p.BDT || '';
+    document.getElementById('accPriceUsdInput').value = p.USDT ?? p.USD ?? '';
     document.getElementById('accRankInput').value = acc.rank;
     document.getElementById('accStatusInput').value = acc.status || 'Available';
     document.getElementById('accDescInput').value = acc.description || '';
@@ -1130,6 +1174,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const currencyEl = document.getElementById('currencySelect');
   if (currencyEl) {
+    if (!CURRENCY_RATES[currentCurrency]) currentCurrency = 'PKR';
     currencyEl.value = currentCurrency;
     currencyEl.addEventListener('change', (e) => {
       currentCurrency = e.target.value;
@@ -1137,6 +1182,23 @@ document.addEventListener('DOMContentLoaded', () => {
       if (currentView === 'hub') renderHub();
       else renderGameAccounts();
     });
+
+    if (!localStorage.getItem(CURRENCY_KEY)) {
+      fetch('https://api.country.is/')
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (data && data.country && !localStorage.getItem(CURRENCY_KEY)) {
+            const detected = mapCountryToCurrency(data.country);
+            if (detected !== currentCurrency) {
+              currentCurrency = detected;
+              currencyEl.value = currentCurrency;
+              if (currentView === 'hub') renderHub();
+              else renderGameAccounts();
+            }
+          }
+        })
+        .catch(() => {});
+    }
   }
 
   trackStoreVisit();
@@ -1469,7 +1531,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const gameId = document.getElementById('accGameSelect').value;
     const game = state.games.find(g => g.id === gameId);
     const title = document.getElementById('accTitleInput').value.trim();
-    const price = Number(document.getElementById('accPriceInput').value) || 0;
+    const price = Number(document.getElementById('accPricePkrInput').value) || 0;
+    const priceInr = Number(document.getElementById('accPriceInrInput').value) || 0;
+    const priceBdt = Number(document.getElementById('accPriceBdtInput').value) || 0;
+    const priceUsdt = Number(document.getElementById('accPriceUsdInput').value) || 0;
+    const prices = {
+      PKR: price,
+      ...(priceInr > 0 ? { INR: priceInr } : {}),
+      ...(priceBdt > 0 ? { BDT: priceBdt } : {}),
+      ...(priceUsdt > 0 ? { USDT: priceUsdt } : {})
+    };
     const rank = document.getElementById('accRankInput').value.trim();
     const status = document.getElementById('accStatusInput').value;
     const description = document.getElementById('accDescInput').value.trim();
@@ -1479,13 +1550,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (editId) {
       const idx = state.accounts.findIndex(a => a.id === editId);
       if (idx !== -1) {
-        state.accounts[idx] = { ...state.accounts[idx], gameId, title, price, rank, status, description, tags, images };
+        state.accounts[idx] = { ...state.accounts[idx], gameId, title, price, prices, rank, status, description, tags, images };
       }
       showToast('Account updated!');
     } else {
       const prefix = gameId.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'ACC';
       const newId = `${prefix}-${Math.floor(100 + Math.random() * 900)}`;
-      state.accounts.unshift({ id: newId, gameId, title, price, rank, status, description, tags, images });
+      state.accounts.unshift({ id: newId, gameId, title, price, prices, rank, status, description, tags, images });
       showToast('New account added!');
     }
 
