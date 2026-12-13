@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'ayaz_game_marketplace_v4';
+const STORAGE_KEY = 'ayaz_game_marketplace_v5';
 const WISHLIST_KEY = 'ayaz_game_wishlist_v1';
 const CART_KEY = 'ayaz_game_cart_v1';
 const ANALYTICS_KEY = 'ayaz_store_analytics_v1';
@@ -295,7 +295,7 @@ function syncBranding() {
   const email = state.settings.email || 'ayazaatish.aa@gmail.com';
   const hours = state.settings.hours || '10:00 AM - 2:00 AM (PKT)';
   const address = state.settings.address || 'Peshawar, Khyber Pakhtunkhwa, Pakistan';
-  const description = state.settings.description || 'We are selling Dream Cricket, HCR2, WCC3, WCC2, WCC4, RC20, SACHIN SAGA PRO games coins, platinum, gems, diamonds etc and accounts as well.';
+  const description = state.settings.description || 'Welcome! I'm Ayaz Aatish, your trusted source for verified gaming accounts and in-game currencies. Shop Dream Cricket, HCR2, WCC3, WCC2, WCC4, RC20, and Sachin Saga Pro—including maxed IDs, coins, platinum, gems, and diamonds—with original email access, instant delivery, and safe handover.';
   const waLink = `https://wa.me/${cleanPhoneDigits(phone)}`;
 
   const setTxt = (id, val) => {
