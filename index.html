@@ -464,6 +464,17 @@
         <button type="button" data-close-modal="settingsModal" class="p-2 rounded-xl bg-pink-50 hover:bg-pink-100 text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form id="settingsForm" class="space-y-3.5">
+        <div class="flex items-center gap-4 p-3 rounded-2xl bg-pink-50/70 border border-pink-100">
+          <img id="settingProfilePreview" src="images/profile/profile.jpg" alt="Profile preview" class="w-14 h-14 rounded-full object-cover border-2 border-pink-500 bg-white shrink-0" />
+          <div class="flex-1 min-w-0">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Shop Profile Picture</label>
+            <div class="flex flex-wrap gap-2">
+              <label for="settingProfileInput" class="px-3 py-1.5 rounded-xl bg-white hover:bg-pink-100 border border-pink-200 text-pink-600 text-xs font-bold cursor-pointer transition-colors">Choose Photo</label>
+              <button id="resetProfilePicBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold">Reset</button>
+            </div>
+            <input id="settingProfileInput" type="file" accept="image/*" class="hidden" />
+          </div>
+        </div>
         <div><label class="block text-xs font-bold text-slate-600 mb-1">Store Name</label><input id="settingStoreName" type="text" required class="w-full px-3.5 py-2 rounded-xl bg-white border border-pink-200 text-sm text-slate-800 focus:outline-none focus:border-pink-500" /></div>
         <div><label class="block text-xs font-bold text-slate-600 mb-1">Owner Name</label><input id="settingOwnerName" type="text" required class="w-full px-3.5 py-2 rounded-xl bg-white border border-pink-200 text-sm text-slate-800 focus:outline-none focus:border-pink-500" /></div>
         <div><label class="block text-xs font-bold text-slate-600 mb-1">WhatsApp Number</label><input id="settingWhatsapp" type="text" required class="w-full px-3.5 py-2 rounded-xl bg-white border border-pink-200 text-sm text-slate-800 focus:outline-none focus:border-pink-500" /></div>
@@ -475,11 +486,13 @@
             <span class="font-bold text-slate-700">Backup & Restore</span>
             <span id="storageUsageText"></span>
           </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button id="exportBackupBtn" type="button" class="px-3 py-2 rounded-xl bg-pink-50 hover:bg-pink-100 border border-pink-200 text-pink-700 text-xs font-bold">Export JSON</button>
-            <label for="importBackupInput" class="px-3 py-2 rounded-xl bg-pink-50 hover:bg-pink-100 border border-pink-200 text-pink-700 text-xs font-bold text-center cursor-pointer">Import JSON</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button id="exportBackupBtn" type="button" class="px-2.5 py-2 rounded-xl bg-pink-50 hover:bg-pink-100 border border-pink-200 text-pink-700 text-xs font-bold">Export JSON</button>
+            <button id="exportDataJsBtn" type="button" class="px-2.5 py-2 rounded-xl bg-pink-50 hover:bg-pink-100 border border-pink-200 text-pink-700 text-xs font-bold" title="Download ready js/data.js">Export data.js</button>
+            <label for="importBackupInput" class="px-2.5 py-2 rounded-xl bg-pink-50 hover:bg-pink-100 border border-pink-200 text-pink-700 text-xs font-bold text-center cursor-pointer">Import JSON</label>
             <input id="importBackupInput" type="file" accept=".json,application/json" class="hidden" />
           </div>
+          <p class="text-[11px] text-slate-400">Tip for Pydroid 3: Click <strong>Export JSON</strong>, then run <code>sync_backup.py</code> to save images into your project folders &amp; update <code>js/data.js</code>.</p>
         </div>
 
         <div class="pt-3 border-t border-pink-100 flex flex-wrap items-center justify-between gap-2">

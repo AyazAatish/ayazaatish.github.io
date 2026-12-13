@@ -11,6 +11,7 @@ let selectedGameId = null;
 let activeCategory = 'All';
 let tempAccountImages = [];
 let tempGameCover = '';
+let tempProfilePic = '';
 let confirmCallback = null;
 let lightboxImages = [];
 let lightboxIndex = 0;
@@ -169,6 +170,11 @@ function syncBranding() {
   setTxt('infoContactEmail', email);
   setHref('headerWhatsappLink', waLink);
   setHref('footerWhatsappLink', waLink);
+
+  const avatar = document.getElementById('ownerAvatarNav');
+  if (avatar) {
+    avatar.src = state.settings.profilePic || 'images/profile/profile.jpg';
+  }
 }
 
 function updateWishlistBadge() {
@@ -773,10 +779,17 @@ function setAdminMode(enabled) {
 
 document.addEventListener('DOMContentLoaded', () => {
   const avatar = document.getElementById('ownerAvatarNav');
+  const avatarFallback = 'https://ui-avatars.com/api/?name=Ayaz+Aatish&background=ec4899&color=fff&bold=true';
   if (avatar) {
     avatar.addEventListener('error', () => {
-      avatar.src = 'https://ui-avatars.com/api/?name=Ayaz+Aatish&background=ec4899&color=fff&bold=true';
-    }, { once: true });
+      if (avatar.src !== avatarFallback) avatar.src = avatarFallback;
+    });
+  }
+  const previewAvatar = document.getElementById('settingProfilePreview');
+  if (previewAvatar) {
+    previewAvatar.addEventListener('error', () => {
+      if (previewAvatar.src !== avatarFallback) previewAvatar.src = avatarFallback;
+    });
   }
 
   renderHub();
@@ -858,11 +871,27 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('settingWhatsapp').value = state.settings.whatsapp;
     document.getElementById('settingEmail').value = state.settings.email || '';
     document.getElementById('settingHours').value = state.settings.hours || '';
+    tempProfilePic = state.settings.profilePic || 'images/profile/profile.jpg';
+    document.getElementById('settingProfilePreview').src = tempProfilePic;
     updateStorageMeter();
     document.getElementById('settingsModal').classList.remove('hidden');
   });
 
   // Export & Import JSON Backup
+  document.getElementById('exportDataJsBtn').addEventListener('click', () => {
+    const coversMap = {};
+    state.games.forEach(g => { coversMap[g.id] = g.cover; });
+    const content = `const DEFAULT_COVERS = ${JSON.stringify(coversMap, null, 2)};\n\nfunction getDefaultState() {\n  return ${JSON.stringify(state, null, 2)};\n}\n`;
+    const blob = new Blob([content], { type: 'application/javascript' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'data.js';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('data.js downloaded! Replace js/data.js in your folder.');
+  });
+
   document.getElementById('exportBackupBtn').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -1113,6 +1142,25 @@ document.addEventListener('DOMContentLoaded', () => {
     else renderHub();
   });
 
+  document.getElementById('settingProfileInput').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      tempProfilePic = await compressImageFile(file, 400, 0.85);
+      document.getElementById('settingProfilePreview').src = tempProfilePic;
+      showToast('Profile photo loaded!');
+    } catch (err) {
+      showToast('Failed to load profile photo.', 'error');
+    }
+    e.target.value = '';
+  });
+
+  document.getElementById('resetProfilePicBtn').addEventListener('click', () => {
+    tempProfilePic = 'images/profile/profile.jpg';
+    document.getElementById('settingProfilePreview').src = tempProfilePic;
+    showToast('Profile photo reset to default', 'info');
+  });
+
   document.getElementById('settingsForm').addEventListener('submit', (e) => {
     e.preventDefault();
     state.settings.storeName = document.getElementById('settingStoreName').value.trim() || 'Ayaz Aatish Marketplace';
@@ -1120,6 +1168,7 @@ document.addEventListener('DOMContentLoaded', () => {
     state.settings.whatsapp = document.getElementById('settingWhatsapp').value.trim() || '+923268878899';
     state.settings.email = document.getElementById('settingEmail').value.trim() || 'ayazaatish.aa@gmail.com';
     state.settings.hours = document.getElementById('settingHours').value.trim() || '10:00 AM - 2:00 AM (PKT)';
+    state.settings.profilePic = tempProfilePic || 'images/profile/profile.jpg';
     saveState();
     syncBranding();
     if (currentView === 'game' || currentView === 'all') renderGameAccounts();

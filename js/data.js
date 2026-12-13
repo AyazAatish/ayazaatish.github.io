@@ -14,7 +14,8 @@ function getDefaultState() {
       ownerName: 'Ayaz Aatish',
       whatsapp: '+923268878899',
       email: 'ayazaatish.aa@gmail.com',
-      hours: '10:00 AM - 2:00 AM (PKT)'
+      hours: '10:00 AM - 2:00 AM (PKT)',
+      profilePic: 'images/profile/profile.jpg'
     },
     games: [
       {
