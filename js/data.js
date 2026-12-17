@@ -1,232 +1,297 @@
 const DEFAULT_COVERS = {
-  'dream-cricket': 'images/covers/dream-cricket/cover.svg',
-  'hcr2': 'images/covers/hcr2/cover.svg',
-  'wcc3': 'images/covers/wcc3/cover.svg',
-  'wcc2': 'images/covers/wcc2/cover.svg',
-  'wcc4': 'images/covers/wcc4/cover.svg',
-  'rc20': 'images/covers/rc20/cover.svg',
-  'sachin': 'images/covers/sachin-saga/cover.svg'
+  "dream-cricket": "images/covers/dream-cricket/cover.jpg",
+  "hcr2": "images/covers/hcr2/cover.jpg",
+  "wcc3": "images/covers/wcc3/cover.jpg"
 };
 
 function getDefaultState() {
   return {
-    settings: {
-      storeName: 'Game Accounts Marketplace',
-      ownerName: 'Ayaz Aatish',
-      whatsapp: '+923268878899',
-      email: 'ayazaatish.aa@gmail.com',
-      hours: '10:00 AM - 2:00 AM (PKT)',
-      address: 'Peshawar, Khyber Pakhtunkhwa, Pakistan',
-      description: 'Welcome! I\'m Ayaz Aatish, your trusted source for verified gaming accounts and in-game currencies. Shop Dream Cricket, HCR2, WCC3, WCC2, WCC4, RC20, and Sachin Saga Pro—including maxed IDs, coins, platinum, gems, and diamonds—with original email access, instant delivery, and safe handover.',
-      profilePic: 'images/profile/profile.jpg'
+  "settings": {
+    "storeName": "Game Accounts Marketplace",
+    "ownerName": "Ayaz Aatish",
+    "whatsapp": "+923268878899",
+    "email": "ayazaatish.aa@gmail.com",
+    "hours": "10:00 AM - 2:00 AM (PKT)",
+    "address": "Peshawar, Khyber Pakhtunkhwa, Pakistan.",
+    "description": "Welcome! I'm Ayaz Aatish \u2014 your trusted destination for verified gaming accounts and in-game currencies. Explore a curated collection featuring Dream Cricket, HCR2, WCC3, WCC2, WCC4, RC20, and Sachin Saga Pro \u2014 including maxed IDs, coins, platinum, gems, and diamonds. Every purchase comes with original email access, instant delivery, and a safe, seamless handover.",
+    "profilePic": "images/profile/profile.jpg"
+  },
+  "games": [
+    {
+      "id": "dream-cricket",
+      "name": "Dream Cricket (DC25, DC26,DC27)",
+      "category": "Sports",
+      "platform": "Android / iOS",
+      "tagline": "Gems & Coins, Kits, Players, Emotes, Stadiums, High SAR Accounts, Players Upgrade",
+      "cover": "images/covers/dream-cricket/cover.jpg"
     },
-    games: [
-      {
-        id: 'dream-cricket',
-        name: 'Dream Cricket',
-        category: 'Sports',
-        platform: 'Android / iOS',
-        tagline: 'Coins, Gems, High SAR Teams & Rare Jerseys',
-        cover: DEFAULT_COVERS['dream-cricket']
+    {
+      "id": "hcr2",
+      "name": "Hill Climb Racing 2 (HCR2)",
+      "category": "Racing",
+      "platform": "Android / iOS",
+      "tagline": "Coins & Diamonds, All Vehicles, Upgraded Cars, All Animations, All  Paints. All Wheels, All Driver Skins, All Styles",
+      "cover": "images/covers/hcr2/cover.jpg"
+    },
+    {
+      "id": "wcc3",
+      "name": "World Cricket Championship 3 (WCC3)",
+      "category": "Sports",
+      "platform": "Android / iOS",
+      "tagline": "Platinums & Coins, All Tournaments, All Leagues,  All Commentaries,  All Stadiums, Subscriptions",
+      "cover": "images/covers/wcc3/cover.jpg"
+    }
+  ],
+  "accounts": [
+    {
+      "id": "DREA-325",
+      "gameId": "dream-cricket",
+      "title": "Dream Cricket 26 Account For Sale",
+      "price": 28000,
+      "prices": {
+        "PKR": 28000,
+        "INR": 12000,
+        "BDT": 18000,
+        "USDT": 120
       },
-      {
-        id: 'hcr2',
-        name: 'HCR2 (Hill Climb Racing 2)',
-        category: 'Racing',
-        platform: 'Android / iOS',
-        tagline: 'Coins, Gems, Maxed Vehicles & Adventure Rank IDs',
-        cover: DEFAULT_COVERS['hcr2']
+      "stock": 5,
+      "rank": "102 SAR Account",
+      "status": "Available",
+      "featured": false,
+      "pinned": false,
+      "description": "\u00b7 \ud83d\udc65 130+ Players\n\u00b7 \ud83c\udfcf Team SAR: 102\n\u00b7 \ud83d\udc55 15+ Jerseys\n\u00b7 \ud83e\ude99 80,000+ Coins\n\u00b7 \ud83d\udcac 20+ Emojis & Texts\n. \ud83d\udc8e 1400+ Gems\n\n160 KM Bowlers and Other Bowlers:\n1. Pat Cummins\n2.  Shoaib Akhtar\n3. Bret Lee\n4. Mitchel Starc",
+      "tags": [
+        "1400+ Gems",
+        "130+ Players",
+        "Team SAR: 102",
+        "15+ Jerseys",
+        "80000+ Coins",
+        "20+ Emojis & Texts"
+      ],
+      "images": [
+        "images/accounts/dream-cricket/DREA-325-1.jpg",
+        "images/accounts/dream-cricket/DREA-325-2.jpg",
+        "images/accounts/dream-cricket/DREA-325-3.jpg",
+        "images/accounts/dream-cricket/DREA-325-4.jpg",
+        "images/accounts/dream-cricket/DREA-325-5.jpg",
+        "images/accounts/dream-cricket/DREA-325-6.jpg",
+        "images/accounts/dream-cricket/DREA-325-7.jpg",
+        "images/accounts/dream-cricket/DREA-325-8.jpg"
+      ]
+    },
+    {
+      "id": "DREA-649",
+      "gameId": "dream-cricket",
+      "title": "Dream Cricket 26 Account For Sale",
+      "price": 35000,
+      "prices": {
+        "PKR": 35000,
+        "INR": 14000,
+        "BDT": 20000,
+        "USDT": 140
       },
-      {
-        id: 'wcc3',
-        name: 'WCC3',
-        category: 'Sports',
-        platform: 'Android / iOS',
-        tagline: 'Platinum, Coins, Unlocked Shots & Pro Accounts',
-        cover: DEFAULT_COVERS['wcc3']
+      "stock": 5,
+      "rank": "105 SAR Account",
+      "status": "Available",
+      "featured": true,
+      "pinned": false,
+      "description": "\u00b7 \ud83d\udc65 220+ Players\n\u00b7 \ud83c\udfcf Team SAR: 105\n\u00b7 \ud83d\udc55 25+ Jerseys\n\u00b7 \ud83e\ude99 90,000+ Coins\n\u00b7 \ud83d\udcac 30+ Emojis & Texts\n. \ud83d\udc8e 1500+ Gems\n\n160 KM Bowlers and Other Bowlers:\n1. M Aamir\n2.  Shoaib Akhtar\n3. Bret Lee\n4. Mitchel Starc \n5. Naseem Shah",
+      "tags": [
+        "1500+ Gems",
+        "220+ Players",
+        "Team SAR: 105",
+        "25+ Jerseys",
+        "90000+ Coins",
+        "30+ Emojis & Texts"
+      ],
+      "images": [
+        "images/accounts/dream-cricket/DREA-649-1.jpg",
+        "images/accounts/dream-cricket/DREA-649-2.jpg",
+        "images/accounts/dream-cricket/DREA-649-3.jpg",
+        "images/accounts/dream-cricket/DREA-649-4.jpg",
+        "images/accounts/dream-cricket/DREA-649-5.jpg",
+        "images/accounts/dream-cricket/DREA-649-6.jpg",
+        "images/accounts/dream-cricket/DREA-649-7.jpg",
+        "images/accounts/dream-cricket/DREA-649-8.jpg",
+        "images/accounts/dream-cricket/DREA-649-9.jpg"
+      ]
+    },
+    {
+      "id": "DREA-753",
+      "gameId": "dream-cricket",
+      "title": "Dream Cricket 26 Account For Sale",
+      "price": 40000,
+      "prices": {
+        "PKR": 40000,
+        "INR": 16000,
+        "BDT": 25000,
+        "USDT": 160
       },
-      {
-        id: 'wcc2',
-        name: 'WCC2',
-        category: 'Sports',
-        platform: 'Android / iOS',
-        tagline: 'Coins, Platinum, Legendary Players & Maxed Teams',
-        cover: DEFAULT_COVERS['wcc2']
+      "stock": 5,
+      "rank": "106 SAR Account",
+      "status": "Available",
+      "featured": true,
+      "pinned": false,
+      "description": "\u00b7 \ud83d\udc65 170+ Players\n\u00b7 \ud83c\udfcf Team SAR: 106\n\u00b7 \ud83d\udc55 25+ Jerseys\n\u00b7 \ud83e\ude99 70,000+ Coins\n\u00b7 \ud83d\udcac 30+ Emojis & Texts\n. \ud83d\udc8e 500+ Gems\n\n160 KM Bowlers and Other Bowlers:\n1. Bret Lee\n2. Mitchel Starc \n3. Pat Cummins\n4. Arshadeep Singh",
+      "tags": [
+        "500+ Gems",
+        "170+ Players",
+        "Team SAR: 106",
+        "25+ Jerseys",
+        "70000+ Coins",
+        "30+ Emojis & Texts"
+      ],
+      "images": [
+        "images/accounts/dream-cricket/DREA-753-1.jpg",
+        "images/accounts/dream-cricket/DREA-753-2.jpg",
+        "images/accounts/dream-cricket/DREA-753-3.jpg",
+        "images/accounts/dream-cricket/DREA-753-4.jpg",
+        "images/accounts/dream-cricket/DREA-753-5.jpg",
+        "images/accounts/dream-cricket/DREA-753-6.jpg"
+      ]
+    },
+    {
+      "id": "DC-01",
+      "gameId": "dream-cricket",
+      "title": "Dream Cricket High SAR & Gems ID",
+      "price": 35000,
+      "prices": {
+        "PKR": 35000,
+        "INR": 15000,
+        "BDT": 22000,
+        "USDT": 140
       },
-      {
-        id: 'wcc4',
-        name: 'WCC4',
-        category: 'Sports',
-        platform: 'Android / iOS',
-        tagline: 'Diamonds, Coins, Rare Kits & Verified Accounts',
-        cover: DEFAULT_COVERS['wcc4']
+      "stock": 5,
+      "rank": "Team SAR: 104",
+      "status": "Available",
+      "featured": false,
+      "pinned": true,
+      "description": "\u00b7 \ud83d\udc65 230+ Players\n\u00b7 \ud83c\udfcf Team SAR: 104\n\u00b7 \ud83d\udc55 20+ Jerseys\n\u00b7 \ud83e\ude99 33,000+ Coins\n\u00b7 \ud83d\udcac 20+ Emojis & Texts\n. \ud83d\udc8e 500+ Gems\n\n160 KM Bowlers and Other Bowlers:\n1. Bret Lee\n2. Mitchel Starc \n3. Pat Cummins\n4. Arshadeep Singh",
+      "tags": [
+        "500+ Gems",
+        "230+ Players",
+        "Team SAR: 104",
+        "20+ Jerseys",
+        "33000+ Coins",
+        "20+ Emojis & Texts"
+      ],
+      "images": [
+        "images/accounts/dream-cricket/DC-01-1.jpg",
+        "images/accounts/dream-cricket/DC-01-2.jpg",
+        "images/accounts/dream-cricket/DC-01-3.jpg",
+        "images/accounts/dream-cricket/DC-01-4.jpg",
+        "images/accounts/dream-cricket/DC-01-5.jpg",
+        "images/accounts/dream-cricket/DC-01-6.jpg"
+      ]
+    },
+    {
+      "id": "HCR2-01",
+      "gameId": "hcr2",
+      "title": "Hill Climb Racing 2 (HCR2) Account For Sale",
+      "price": 35000,
+      "prices": {
+        "PKR": 35000,
+        "INR": 15000,
+        "BDT": 22500,
+        "USDT": 160
       },
-      {
-        id: 'rc20',
-        name: 'RC20 (Real Cricket 20)',
-        category: 'Sports',
-        platform: 'Android / iOS',
-        tagline: 'Coins, Tickets, Gems & Tournament Pro Accounts',
-        cover: DEFAULT_COVERS['rc20']
+      "stock": 10,
+      "rank": "Garage Power 14000+",
+      "status": "Available",
+      "featured": true,
+      "pinned": true,
+      "description": "\ud83d\udd0b 14,000+ Garage Power \u2013 Built to crush every leaderboard\n\ud83d\udc8e 11,000+ GEMS \u2013 Unlimited premium currency\n\ud83d\udcb0 6,900,000+ COINS \u2013 Never run out of cash\n\ud83d\udd13 All Stages Unlocked \u2013 Full game access from Day 1\n\ud83d\ude97 All Cars Unlocked \u2013 Every vehicle in your garage\n\u2b06\ufe0f All Cars Fully Upgraded \u2013 Max performance on every ride\n\ud83d\udc65 All Characters Unlocked \u2013 Complete roster ready\n\ud83d\udc55 All Outfits Unlocked \u2013 Full customization freedom\n\ud83c\udfa8 All Vehicle Paints & Tyres Unlocked \u2013 Style meets speed\n\u2728 All Animations Unlocked \u2013 The full visual experience",
+      "tags": [
+        "14000+ Garage Power",
+        "11000+ GEMS",
+        "6900000+ COINS",
+        "All Stages Unlocked",
+        "All Cars Fully Upgraded",
+        "All Vehicle Paints & Tyres Unlocked"
+      ],
+      "images": [
+        "images/accounts/hcr2/HCR2-01-1.jpg",
+        "images/accounts/hcr2/HCR2-01-2.jpg",
+        "images/accounts/hcr2/HCR2-01-3.jpg",
+        "images/accounts/hcr2/HCR2-01-4.jpg",
+        "images/accounts/hcr2/HCR2-01-5.jpg",
+        "images/accounts/hcr2/HCR2-01-6.jpg",
+        "images/accounts/hcr2/HCR2-01-7.jpg",
+        "images/accounts/hcr2/HCR2-01-8.jpg",
+        "images/accounts/hcr2/HCR2-01-9.jpg",
+        "images/accounts/hcr2/HCR2-01-10.jpg",
+        "images/accounts/hcr2/HCR2-01-11.jpg",
+        "images/accounts/hcr2/HCR2-01-12.jpg",
+        "images/accounts/hcr2/HCR2-01-13.jpg",
+        "images/accounts/hcr2/HCR2-01-14.jpg",
+        "images/accounts/hcr2/HCR2-01-15.jpg",
+        "images/accounts/hcr2/HCR2-01-16.jpg",
+        "images/accounts/hcr2/HCR2-01-17.jpg",
+        "images/accounts/hcr2/HCR2-01-18.jpg",
+        "images/accounts/hcr2/HCR2-01-19.jpg",
+        "images/accounts/hcr2/HCR2-01-20.jpg",
+        "images/accounts/hcr2/HCR2-01-21.jpg",
+        "images/accounts/hcr2/HCR2-01-22.jpg",
+        "images/accounts/hcr2/HCR2-01-23.jpg",
+        "images/accounts/hcr2/HCR2-01-24.jpg",
+        "images/accounts/hcr2/HCR2-01-25.jpg"
+      ]
+    },
+    {
+      "id": "WCC3-01",
+      "gameId": "wcc3",
+      "title": "World Cricket Championship 3 (WCC3) Account For Sale",
+      "price": 15000,
+      "prices": {
+        "PKR": 15000,
+        "INR": 6000,
+        "BDT": 10000,
+        "USDT": 70
       },
-      {
-        id: 'sachin',
-        name: 'Sachin Saga Pro',
-        category: 'Sports',
-        platform: 'Android / iOS',
-        tagline: 'Diamonds, Coins, Legendary Bats & Maxed Profiles',
-        cover: DEFAULT_COVERS['sachin']
-      }
-    ],
-    accounts: [
-      {
-        id: 'DC-01',
-        gameId: 'dream-cricket',
-        title: 'Dream Cricket High SAR & Gems ID',
-        price: 10000,
-        prices: { PKR: 10000, INR: 3000, BDT: 4300, USDT: 36 },
-        stock: 1,
-        rank: 'Team SAR: 102',
-        status: 'Available',
-        featured: true,
-        pinned: true,
-        description: 'Top-tier Dream Cricket account with 102 SAR rating, 80+ players, 8+ rare jerseys, and 15,000+ coins & gems.',
-        tags: ['80+ Players', '8+ Jerseys', '15,000+ Coins & Gems', 'Full Email Access'],
-        images: [DEFAULT_COVERS['dream-cricket']]
-      },
-      {
-        id: 'HCR2-01',
-        gameId: 'hcr2',
-        title: 'HCR2 Maxed Garage & Gems Account',
-        price: 3500,
-        prices: { PKR: 3500, INR: 1050, BDT: 1500, USDT: 13 },
-        stock: 1,
-        rank: 'Rank 120',
-        status: 'Available',
-        featured: true,
-        pinned: false,
-        description: 'Loaded HCR2 account with 15+ maxed vehicles, legendary skins, millions of coins, and gems.',
-        tags: ['15+ Maxed Vehicles', 'Legendary Skins', 'Coins & Gems', 'Clean Handover'],
-        images: [DEFAULT_COVERS['hcr2']]
-      },
-      {
-        id: 'WCC3-01',
-        gameId: 'wcc3',
-        title: 'WCC3 Pro Platinum & Shots Edition',
-        price: 8500,
-        prices: { PKR: 8500, INR: 2550, BDT: 3650, USDT: 31 },
-        stock: 1,
-        rank: 'Level 100',
-        status: 'Available',
-        featured: true,
-        pinned: false,
-        description: 'Level 100 WCC3 account with Platinum, all signature shots unlocked, premium stadiums, and high stats.',
-        tags: ['Platinum & Coins', 'All Shots Unlocked', 'Premium Stadiums', 'Verified Email'],
-        images: [DEFAULT_COVERS['wcc3']]
-      },
-      {
-        id: 'WCC2-01',
-        gameId: 'wcc2',
-        title: 'WCC2 Ultimate Legend Account',
-        price: 4500,
-        prices: { PKR: 4500, INR: 1350, BDT: 1950, USDT: 16 },
-        stock: 1,
-        rank: 'Level 85',
-        status: 'Available',
-        featured: false,
-        pinned: false,
-        description: 'Full email access included. All legendary players unlocked with maxed squad stats and 50,000+ coins.',
-        tags: ['All Legendary Players', 'Maxed Team Stats', '50k+ Coins', 'Full Email Access'],
-        images: [DEFAULT_COVERS['wcc2']]
-      },
-      {
-        id: 'WCC4-01',
-        gameId: 'wcc4',
-        title: 'WCC4 Pro Diamonds & Squad ID',
-        price: 6500,
-        prices: { PKR: 6500, INR: 1950, BDT: 2800, USDT: 23 },
-        stock: 1,
-        rank: 'Pro Division',
-        status: 'Available',
-        featured: true,
-        pinned: false,
-        description: 'Verified WCC4 account packed with diamonds, coins, unlocked kits, and top squad upgrades.',
-        tags: ['Diamonds & Coins', 'Rare Kits', 'Instant Delivery', 'Full Email Access'],
-        images: [DEFAULT_COVERS['wcc4']]
-      },
-      {
-        id: 'RC20-01',
-        gameId: 'rc20',
-        title: 'RC20 Tournament Pro & Coins ID',
-        price: 4000,
-        prices: { PKR: 4000, INR: 1200, BDT: 1720, USDT: 15 },
-        stock: 1,
-        rank: 'Level 75',
-        status: 'Available',
-        featured: false,
-        pinned: false,
-        description: 'Real Cricket 20 account with abundant coins, tickets, gems, and unlocked tournaments.',
-        tags: ['Coins & Tickets', 'Gems Included', 'Unlocked Tournaments', 'Safe Handover'],
-        images: [DEFAULT_COVERS['rc20']]
-      },
-      {
-        id: 'SACHIN-01',
-        gameId: 'sachin',
-        title: 'Sachin Saga Pro Maxed Account',
-        price: 2500,
-        prices: { PKR: 2500, INR: 750, BDT: 1080, USDT: 9 },
-        stock: 1,
-        rank: 'Level 60',
-        status: 'Available',
-        featured: false,
-        pinned: false,
-        description: 'Maxed Sachin Saga Pro profile with all legendary bats, diamonds, and coins ready for transfer.',
-        tags: ['All Legendary Bats', 'Diamonds & Coins', 'Max Level Sachin', 'Instant Delivery'],
-        images: [DEFAULT_COVERS['sachin']]
-      }
-    ],
-    currencyPacks: [
-      {
-        id: 'CURR-DC25-GEMS',
-        gameId: 'dream-cricket',
-        title: '✨ DREAM CRICKET 25 — 💎 GEM PRICE LIST 💎',
-        currencyType: 'Gems Top-Up (Your Own Account)',
-        badge: 'Google Receipt Included • Instant Delivery',
-        startingPricePkr: 1000,
-        image: DEFAULT_COVERS['dream-cricket'],
-        description: `✨ DREAM CRICKET 25 ✨
-💎 GEM PRICE LIST 💎
-
-⚡ 1,000 Gems 💎
-🇵🇰 1,000 PKR for Pakistanis
-
-⚡ 2,000 Gems 💎
-🇵🇰 2,000 PKR for Pakistanis
-🇧🇩 1,500 BDT for Bangladeshi
-
-⚡ 5,000 Gems 💎
-🇵🇰 5,000 PKR for Pakistanis
-🇮🇳 2,000 INR for Indians
-🇧🇩 3,000 BDT for Bangladeshi
-
-⚡ 10,000 Gems 💎
-🇵🇰 9,000 PKR for Pakistanis
-🇮🇳 4,000 INR for Indians
-🇧🇩 6,000 BDT for Bangladeshi
-
-⚡ 20,000 Gems 💎
-🇵🇰 16,000 PKR for Pakistanis
-🇮🇳 8,000 INR for Indians
-🇧🇩 10,000 BDT for Bangladeshi
-
-⚡ 40,000 Gems 💎
-🇵🇰 30,000 PKR for Pakistanis
-🇮🇳 15,000 INR for Indians
-🇧🇩 18,000 BDT for Bangladeshi
-
-✅ Google Payment receipts will be sent to buyer
-✅ Instant delivery • 24/7 support`
-      }
-    ]
-  };
+      "stock": 5,
+      "rank": "All Purchased Account",
+      "status": "Available",
+      "featured": true,
+      "pinned": false,
+      "description": "\u2726 5000+ Platinums\n\u2726 500K+ Coins\n\nFollowing are purchased:\n\u2022 WorldCup 2023\n\u2022 WorldCup 2019\n\u2022 Career Mode\n\u2022 T20 World Cup 2022\n\u2022 All NPL Leagues\n\u2022 Advanced Customization\n\u2022 All Commentary Packs\n\u2022 No Ads \u2013 Lifetime\n\u2022 RTG Mode\n\u2022 All Stadiums\n\u2022 Pak Jersey",
+      "tags": [
+        "5000+ Platinums",
+        "500000+ Coins",
+        "WorldCup 2023",
+        "WorldCup 2019",
+        "Career Mode",
+        "T20 World Cup 2022",
+        "All NPL Leagues",
+        "Advanced Customization",
+        "All Commentary Packs",
+        "No Ads \u2013 Lifetime",
+        "RTG Mode",
+        "All Stadiums",
+        "Pak Jersey"
+      ],
+      "images": [
+        "images/accounts/wcc3/WCC3-01-1.jpg",
+        "images/accounts/wcc3/WCC3-01-2.jpg",
+        "images/accounts/wcc3/WCC3-01-3.jpg",
+        "images/accounts/wcc3/WCC3-01-4.jpg",
+        "images/accounts/wcc3/WCC3-01-5.jpg",
+        "images/accounts/wcc3/WCC3-01-6.jpg",
+        "images/accounts/wcc3/WCC3-01-7.jpg",
+        "images/accounts/wcc3/WCC3-01-8.jpg"
+      ]
+    }
+  ],
+  "currencyPacks": [
+    {
+      "id": "CURR-DC25-GEMS",
+      "gameId": "dream-cricket",
+      "title": "DREAM CRICKET (DC25, DC26, DC27) \u2014 \ud83d\udc8e GEM PRICE LIST \ud83d\udc8e",
+      "currencyType": "Gems Top-Up (Buy in Your Own Account)",
+      "badge": "Google Receipt Included \u2022 Instant Delivery",
+      "startingPricePkr": 1000,
+      "image": "images/currency/dream-cricket/CURR-DC25-GEMS.jpg",
+      "description": "\u2728 DREAM CRICKET 25 \u2728\n\ud83d\udc8e GEM PRICE LIST \ud83d\udc8e\n\n\u26a1 1,000 Gems \ud83d\udc8e\n\ud83c\uddf5\ud83c\uddf0 1,000 PKR for Pakistanis\n\n\u26a1 2,000 Gems \ud83d\udc8e\n\ud83c\uddf5\ud83c\uddf0 2,000 PKR for Pakistanis\n\ud83c\udde7\ud83c\udde9 1,500 BDT for Bangladeshi\n\n\u26a1 5,000 Gems \ud83d\udc8e\n\ud83c\uddf5\ud83c\uddf0 5,000 PKR for Pakistanis\n\ud83c\uddee\ud83c\uddf3 2,000 INR for Indians\n\ud83c\udde7\ud83c\udde9 3,000 BDT for Bangladeshi\n\n\u26a1 10,000 Gems \ud83d\udc8e\n\ud83c\uddf5\ud83c\uddf0 9,000 PKR for Pakistanis\n\ud83c\uddee\ud83c\uddf3 4,000 INR for Indians\n\ud83c\udde7\ud83c\udde9 6,000 BDT for Bangladeshi\n\n\u26a1 20,000 Gems \ud83d\udc8e\n\ud83c\uddf5\ud83c\uddf0 16,000 PKR for Pakistanis\n\ud83c\uddee\ud83c\uddf3 8,000 INR for Indians\n\ud83c\udde7\ud83c\udde9 10,000 BDT for Bangladeshi\n\n\u26a1 40,000 Gems \ud83d\udc8e\n\ud83c\uddf5\ud83c\uddf0 30,000 PKR for Pakistanis\n\ud83c\uddee\ud83c\uddf3 15,000 INR for Indians\n\ud83c\udde7\ud83c\udde9 18,000 BDT for Bangladeshi\n\n\u2705 Google Payment receipts will be sent to buyer\n\u2705 Instant delivery \u2022 24/7 support"
+    }
+  ]
+};
 }
