@@ -5,6 +5,9 @@ const ANALYTICS_KEY = 'ayaz_store_analytics_v1';
 const ADMIN_SESSION_KEY = 'ayaz_admin_session_v1';
 const VISIT_SESSION_KEY = 'ayaz_visit_counted_v1';
 const CURRENCY_KEY = 'ayaz_store_currency_v1';
+const RECENT_KEY = 'ayaz_recent_accounts_v1';
+const ORDERS_KEY = 'ayaz_order_history_v1';
+const PROMO_CLOSED_KEY = 'ayaz_promo_closed_v1';
 const ADMIN_PIN = '5513744';
 
 const CURRENCY_RATES = {
@@ -36,6 +39,10 @@ function mapCountryToCurrency(countryCode) {
 let state = loadState();
 let wishlist = loadArray(WISHLIST_KEY);
 let cart = loadArray(CART_KEY);
+let recentIds = loadArray(RECENT_KEY);
+let orderHistory = loadArray(ORDERS_KEY);
+let compareIds = [];
+let appliedCartCoupon = null;
 let analytics = loadAnalytics();
 let currentCurrency = localStorage.getItem(CURRENCY_KEY) || getTimezoneCurrency();
 let isAdmin = sessionStorage.getItem(ADMIN_SESSION_KEY) === '1';
@@ -100,6 +107,13 @@ async function idbSetState(data) {
   });
 }
 
+function getDefaultCoupons() {
+  return [
+    { code: 'AYAZ10', type: 'percent', value: 10, minPkr: 0, active: true },
+    { code: 'WELCOME500', type: 'flat', value: 500, minPkr: 3000, active: true }
+  ];
+}
+
 function normalizeParsedState(parsed) {
   if (parsed && Array.isArray(parsed.games) && Array.isArray(parsed.accounts)) {
     const defaults = getDefaultState();
@@ -108,7 +122,8 @@ function normalizeParsedState(parsed) {
       games: parsed.games,
       accounts: parsed.accounts,
       currencyPacks: Array.isArray(parsed.currencyPacks) ? parsed.currencyPacks : defaults.currencyPacks,
-      proofs: Array.isArray(parsed.proofs) ? parsed.proofs : []
+      proofs: Array.isArray(parsed.proofs) ? parsed.proofs : [],
+      coupons: Array.isArray(parsed.coupons) ? parsed.coupons : getDefaultCoupons()
     };
   }
   return null;
@@ -356,6 +371,43 @@ function syncAdminUI() {
   if (isAdmin) updateAdminVisitBar();
 }
 
+function updateLiveStoreStatus() {
+  const badge = document.getElementById('liveStatusBadge');
+  const dot = document.getElementById('liveStatusDot');
+  const text = document.getElementById('liveStatusText');
+  if (!badge || !dot || !text) return;
+  try {
+    const hourStr = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Karachi', hour: 'numeric', hour12: false }).format(new Date());
+    const hour = parseInt(hourStr, 10);
+    // Open 10:00 AM (10) to 2:00 AM (2) PKT
+    const isOnline = hour >= 10 || hour < 2;
+    if (isOnline) {
+      badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold';
+      dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+      text.textContent = 'Online Now • Fast Replies';
+    } else {
+      badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-xs font-bold';
+      dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+      text.textContent = 'Away • Opens 10 AM PKT';
+    }
+  } catch (e) {}
+}
+
+function syncPromoBanner() {
+  const bar = document.getElementById('promoBanner');
+  const txt = document.getElementById('promoBannerText');
+  if (!bar || !txt) return;
+  const msg = state.settings.promoText !== undefined
+    ? String(state.settings.promoText).trim()
+    : '🎉 Use code AYAZ10 for 10% OFF! Instant delivery • Google receipts included';
+  if (!msg || sessionStorage.getItem(PROMO_CLOSED_KEY) === '1') {
+    bar.classList.add('hidden');
+  } else {
+    txt.textContent = msg;
+    bar.classList.remove('hidden');
+  }
+}
+
 function syncBranding() {
   const title = state.settings.storeName || 'Ayaz Aatish Marketplace';
   const owner = state.settings.ownerName || 'Ayaz Aatish';
@@ -390,6 +442,8 @@ function syncBranding() {
   setHref('footerWhatsappLink', waLink);
   setHref('mNavWa', waLink);
   setHref('floatingWaBtn', waLink);
+  updateLiveStoreStatus();
+  syncPromoBanner();
 
   const avatar = document.getElementById('ownerAvatarNav');
   if (avatar) {
@@ -569,6 +623,7 @@ function renderHub() {
   renderFeaturedAccounts();
   renderCurrencyPacks();
   renderProofs();
+  renderRecentlyViewed();
   if (window.lucide) lucide.createIcons();
 }
 
@@ -585,20 +640,37 @@ function renderFeaturedAccounts() {
   attachImageFallbacks(container);
 }
 
+function toggleGameFolderCase(src) {
+  const s = String(src || '');
+  if (s.includes('images/accounts/hcr2/')) return s.replace('images/accounts/hcr2/', 'images/accounts/HCR2/');
+  if (s.includes('images/accounts/HCR2/')) return s.replace('images/accounts/HCR2/', 'images/accounts/hcr2/');
+  if (s.includes('images/accounts/wcc3/')) return s.replace('images/accounts/wcc3/', 'images/accounts/WCC3/');
+  if (s.includes('images/accounts/WCC3/')) return s.replace('images/accounts/WCC3/', 'images/accounts/wcc3/');
+  return '';
+}
+
 function attachImageFallbacks(root) {
   root.querySelectorAll('img[data-cover-fallback], img[data-fallback]').forEach(img => {
     img.addEventListener('error', () => {
       const step = Number(img.dataset.fbStep || 0);
+      if (step === 0) {
+        const altCase = toggleGameFolderCase(img.getAttribute('src') || img.src);
+        if (altCase) {
+          img.dataset.fbStep = '1';
+          img.src = altCase;
+          return;
+        }
+      }
       const fb = (img.dataset.fallback || '').trim();
       let fbAbs = '';
       if (fb) {
         try { fbAbs = new URL(fb, window.location.href).href; } catch (e) { fbAbs = fb; }
       }
-      if (step === 0 && fb && img.src !== fbAbs) {
-        img.dataset.fbStep = '1';
-        img.src = fb;
-      } else if (step < 2) {
+      if (step < 2 && fb && img.src !== fbAbs) {
         img.dataset.fbStep = '2';
+        img.src = fb;
+      } else if (step < 3) {
+        img.dataset.fbStep = '3';
         img.src = createFallbackSvgDataUri(img.dataset.coverFallback || img.alt || 'Game');
       }
     });
@@ -818,6 +890,9 @@ function renderAccountCardHtml(acc, compact = false) {
         </a>
         <button type="button" data-view-account="${escapeHtml(acc.id)}" class="px-3.5 py-3 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-600 text-xs font-bold transition-colors">
           Details
+        </button>
+        <button type="button" data-toggle-compare="${escapeHtml(acc.id)}" title="Compare Side by Side" class="px-3 py-3 rounded-xl ${compareIds.includes(acc.id) ? 'bg-slate-800 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'} text-xs font-bold transition-colors">
+          <i data-lucide="scale" class="w-4 h-4"></i>
         </button>
         <button type="button" data-toggle-pinned="${escapeHtml(acc.id)}" title="${acc.pinned ? 'Unpin from Top' : 'Pin to Top'}" class="admin-only p-3 rounded-xl ${acc.pinned ? 'bg-pink-600 text-white' : 'bg-pink-50 hover:bg-pink-100 text-pink-600'} transition-colors">
           <i data-lucide="arrow-up-to-line" class="w-4 h-4"></i>
@@ -1082,13 +1157,146 @@ function renderProofs() {
   attachImageFallbacks(grid);
 }
 
+function findValidCoupon(rawCode, subtotalPkr = 0) {
+  const code = String(rawCode || '').trim().toUpperCase();
+  if (!code) return { valid: false, error: 'Enter a coupon code.' };
+  const list = state.coupons || getDefaultCoupons();
+  const c = list.find(x => String(x.code || '').toUpperCase() === code && x.active !== false);
+  if (!c) return { valid: false, error: `Invalid or expired code "${code}".` };
+  const minPkr = Number(c.minPkr) || 0;
+  if (subtotalPkr > 0 && subtotalPkr < minPkr) {
+    return { valid: false, error: `Minimum order Rs. ${minPkr.toLocaleString()} PKR required.` };
+  }
+  return { valid: true, coupon: c };
+}
+
+function calcCouponDiscount(coupon, amount, isConvertedToCurrentCurrency = true) {
+  if (!coupon) return 0;
+  if (coupon.type === 'percent') {
+    const pct = Math.min(90, Math.max(1, Number(coupon.value) || 0));
+    return Number(((amount * pct) / 100).toFixed(currentCurrency === 'USDT' ? 2 : 0));
+  }
+  // Flat PKR discount
+  const pkrOff = Math.max(0, Number(coupon.value) || 0);
+  if (!isConvertedToCurrentCurrency || currentCurrency === 'PKR') return pkrOff;
+  const cfg = CURRENCY_RATES[currentCurrency] || CURRENCY_RATES.PKR;
+  const converted = pkrOff * cfg.rate;
+  return currentCurrency === 'USDT' ? Number(converted.toFixed(2)) : Math.round(converted);
+}
+
+function saveOrderRecord(record) {
+  orderHistory.unshift(record);
+  if (orderHistory.length > 20) orderHistory = orderHistory.slice(0, 20);
+  saveArray(ORDERS_KEY, orderHistory);
+}
+
+function renderRecentlyViewed() {
+  const section = document.getElementById('recentlyViewedSection');
+  const grid = document.getElementById('recentlyViewedGrid');
+  if (!section || !grid) return;
+  const items = recentIds.map(id => state.accounts.find(a => a.id === id)).filter(Boolean).slice(0, 4);
+  if (!items.length) {
+    section.classList.add('hidden');
+    grid.innerHTML = '';
+    return;
+  }
+  section.classList.remove('hidden');
+  grid.innerHTML = items.map(acc => renderAccountCardHtml(acc, true)).join('');
+  attachImageFallbacks(grid);
+}
+
+function updateCompareBar() {
+  compareIds = compareIds.filter(id => state.accounts.some(a => a.id === id));
+  const bar = document.getElementById('compareBar');
+  const count = document.getElementById('compareBarCount');
+  if (!bar || !count) return;
+  count.textContent = compareIds.length;
+  bar.classList.toggle('hidden', compareIds.length === 0);
+}
+
+function openCompareModal() {
+  const body = document.getElementById('compareBody');
+  const items = compareIds.map(id => state.accounts.find(a => a.id === id)).filter(Boolean);
+  if (!items.length) {
+    body.innerHTML = '<p class="text-sm text-slate-500 py-6 text-center">Tap the Compare button on up to 3 accounts to compare them side by side.</p>';
+  } else {
+    body.innerHTML = `
+      <table class="w-full text-left border-collapse text-xs sm:text-sm min-w-[460px]">
+        <thead>
+          <tr class="border-b border-pink-200">
+            <th class="p-2.5 text-slate-400 font-bold uppercase text-[11px]">Feature</th>
+            ${items.map(a => `<th class="p-2.5 font-extrabold text-slate-800"><div class="flex items-center justify-between gap-2"><span>${escapeHtml(a.title)}</span><button type="button" data-toggle-compare="${escapeHtml(a.id)}" class="text-rose-500 text-xs font-black">×</button></div></th>`).join('')}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-pink-100">
+          <tr>
+            <td class="p-2.5 font-bold text-slate-500">ID</td>
+            ${items.map(a => `<td class="p-2.5 font-mono text-pink-600 font-bold">#${escapeHtml(a.id)}</td>`).join('')}
+          </tr>
+          <tr>
+            <td class="p-2.5 font-bold text-slate-500">Price</td>
+            ${items.map(a => `<td class="p-2.5 font-black text-pink-600">${formatAccountPrice(a, true)}</td>`).join('')}
+          </tr>
+          <tr>
+            <td class="p-2.5 font-bold text-slate-500">Rank / Level</td>
+            ${items.map(a => `<td class="p-2.5 font-semibold text-slate-700">${escapeHtml(a.rank)}</td>`).join('')}
+          </tr>
+          <tr>
+            <td class="p-2.5 font-bold text-slate-500">Stock</td>
+            ${items.map(a => `<td class="p-2.5 font-bold ${isAccountSoldOut(a) ? 'text-rose-600' : 'text-emerald-600'}">${isAccountSoldOut(a) ? 'Sold Out' : getAccountStock(a)}</td>`).join('')}
+          </tr>
+          <tr>
+            <td class="p-2.5 font-bold text-slate-500">Highlights</td>
+            ${items.map(a => `<td class="p-2.5 text-xs text-slate-600">${(a.tags || []).map(t => `• ${escapeHtml(t)}`).join('<br>')}</td>`).join('')}
+          </tr>
+          <tr>
+            <td class="p-2.5 font-bold text-slate-500">Action</td>
+            ${items.map(a => `<td class="p-2.5"><button type="button" data-view-account="${escapeHtml(a.id)}" class="px-3 py-1.5 rounded-xl bg-pink-500 text-white text-xs font-bold">View</button></td>`).join('')}
+          </tr>
+        </tbody>
+      </table>
+    `;
+  }
+  document.getElementById('compareModal').classList.remove('hidden');
+}
+
+function renderCouponsList() {
+  const listEl = document.getElementById('couponsList');
+  if (!listEl) return;
+  const list = state.coupons || getDefaultCoupons();
+  if (!list.length) {
+    listEl.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">No coupons yet. Add one above!</p>';
+    return;
+  }
+  listEl.innerHTML = list.map(c => `
+    <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-white border border-pink-100">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="font-mono font-black text-sm text-pink-600">${escapeHtml(c.code)}</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${c.active !== false ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-500'}">${c.active !== false ? 'Active' : 'Paused'}</span>
+        </div>
+        <div class="text-[11px] text-slate-500 mt-0.5">${c.type === 'percent' ? `${c.value}% OFF` : `Rs. ${Number(c.value).toLocaleString()} PKR OFF`}${Number(c.minPkr) > 0 ? ` • Min Rs. ${Number(c.minPkr).toLocaleString()}` : ''}</div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" data-toggle-coupon="${escapeHtml(c.code)}" class="px-2.5 py-1.5 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-700 text-[11px] font-bold">${c.active !== false ? 'Pause' : 'Enable'}</button>
+        <button type="button" data-delete-coupon="${escapeHtml(c.code)}" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600" title="Delete">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </div>
+  `).join('');
+  if (window.lucide) lucide.createIcons();
+}
+
 function openAccountDetailModal(accountId) {
   const acc = state.accounts.find(a => a.id === accountId);
   if (!acc) return;
 
-  // Track analytics
+  // Track analytics & recently viewed
   analytics.accountViews[accountId] = (analytics.accountViews[accountId] || 0) + 1;
   saveAnalytics();
+  recentIds = [accountId, ...recentIds.filter(id => id !== accountId)].slice(0, 8);
+  saveArray(RECENT_KEY, recentIds);
 
   const game = state.games.find(g => g.id === acc.gameId);
   const gameName = game ? game.name : 'Game Account';
@@ -1182,7 +1390,16 @@ function openCartModal() {
       </div>
     `;
   } else {
-    const totalAmount = cartAccs.reduce((sum, a) => sum + getAccountPrice(a), 0);
+    const subtotalAmount = cartAccs.reduce((sum, a) => sum + getAccountPrice(a), 0);
+    const subtotalPkr = cartAccs.reduce((sum, a) => sum + (Number(a.price) || Number((a.prices || {}).PKR) || 0), 0);
+    let validCoupon = null;
+    if (appliedCartCoupon) {
+      const check = findValidCoupon(appliedCartCoupon, subtotalPkr);
+      if (check.valid) validCoupon = check.coupon;
+      else appliedCartCoupon = null;
+    }
+    const discountAmount = validCoupon ? calcCouponDiscount(validCoupon, subtotalAmount, true) : 0;
+    const totalAmount = Math.max(0, Number((subtotalAmount - discountAmount).toFixed(currentCurrency === 'USDT' ? 2 : 0)));
     container.innerHTML = `
       <div class="space-y-3 max-h-[38vh] overflow-y-auto pr-1">
         ${cartAccs.map(acc => {
@@ -1203,9 +1420,20 @@ function openCartModal() {
       </div>
 
       <form id="cartOrderForm" class="mt-4 pt-4 border-t border-pink-100 space-y-3">
-        <div class="flex items-center justify-between bg-pink-50 px-4 py-3 rounded-2xl border border-pink-200">
-          <span class="text-xs font-bold text-slate-600">Total (${cartAccs.length} account${cartAccs.length > 1 ? 's' : ''})</span>
-          <span class="text-lg font-black text-pink-600">${formatPrice(totalAmount, true, true)}</span>
+        <div class="space-y-1.5">
+          <div class="flex gap-2">
+            <input id="cartCouponInput" type="text" value="${escapeHtml(appliedCartCoupon || '')}" placeholder="Coupon code (e.g. AYAZ10)" class="flex-1 px-3 py-2 rounded-xl bg-white border border-pink-200 text-xs font-extrabold uppercase text-slate-800 focus:outline-none focus:border-pink-500" />
+            <button id="cartApplyCouponBtn" type="button" class="px-3.5 py-2 rounded-xl bg-pink-100 hover:bg-pink-200 text-pink-700 text-xs font-bold">Apply</button>
+            ${appliedCartCoupon ? '<button id="cartRemoveCouponBtn" type="button" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">×</button>' : ''}
+          </div>
+          ${validCoupon ? `<div class="text-[11px] font-bold text-emerald-600">✔ Coupon ${escapeHtml(validCoupon.code)} applied! You save ${formatPrice(discountAmount, true, true)}</div>` : ''}
+        </div>
+        <div class="bg-pink-50 px-4 py-3 rounded-2xl border border-pink-200 space-y-1">
+          ${validCoupon ? `<div class="flex items-center justify-between text-xs text-slate-500"><span>Subtotal</span><span>${formatPrice(subtotalAmount, true, true)}</span></div><div class="flex items-center justify-between text-xs text-emerald-600 font-bold"><span>Discount (${escapeHtml(validCoupon.code)})</span><span>-${formatPrice(discountAmount, true, true)}</span></div>` : ''}
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-600">Total (${cartAccs.length} account${cartAccs.length > 1 ? 's' : ''})</span>
+            <span class="text-lg font-black text-pink-600">${formatPrice(totalAmount, true, true)}</span>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1243,13 +1471,39 @@ function openCartModal() {
       const buyer = document.getElementById('orderBuyerName').value.trim() || 'Customer';
       const method = document.getElementById('orderPaymentMethod').value;
       const lines = cartAccs.map((a, i) => `${i + 1}. #${a.id} — ${a.title} (${formatAccountPrice(a, true)})`).join('\n');
-      return `Assalam o Alaikum! New Order ${orderId}\nBuyer: ${buyer}\nPayment: ${method}\n\nAccounts:\n${lines}\n\nTotal: ${formatPrice(totalAmount, true, true)}`;
+      const couponLine = validCoupon ? `\nCoupon: ${validCoupon.code} (-${formatPrice(discountAmount, true, true)})` : '';
+      return `Assalam o Alaikum! New Order ${orderId}\nBuyer: ${buyer}\nPayment: ${method}${couponLine}\n\nAccounts:\n${lines}\n\nTotal: ${formatPrice(totalAmount, true, true)}`;
     };
+
+    document.getElementById('cartApplyCouponBtn').addEventListener('click', () => {
+      const code = document.getElementById('cartCouponInput').value.trim().toUpperCase();
+      const check = findValidCoupon(code, subtotalPkr);
+      if (check.valid) {
+        appliedCartCoupon = check.coupon.code;
+        showToast(`Coupon ${check.coupon.code} applied!`);
+        openCartModal();
+      } else {
+        showToast(check.error, 'error');
+      }
+    });
+    const rmCouponBtn = document.getElementById('cartRemoveCouponBtn');
+    if (rmCouponBtn) {
+      rmCouponBtn.addEventListener('click', () => {
+        appliedCartCoupon = null;
+        openCartModal();
+      });
+    }
 
     document.getElementById('cartOrderForm').addEventListener('submit', (e) => {
       e.preventDefault();
       analytics.orderClicks = (analytics.orderClicks || 0) + 1;
       saveAnalytics();
+      saveOrderRecord({
+        id: 'ORD-' + Math.floor(1000 + Math.random() * 9000),
+        date: new Date().toLocaleDateString(),
+        summary: `${cartAccs.length} Account(s): ${cartAccs.map(a => '#' + a.id).join(', ')}`,
+        total: formatPrice(totalAmount, true, true)
+      });
       window.open(buildWhatsappUrl(buildOrderText()), '_blank', 'noopener,noreferrer');
     });
 
@@ -1257,6 +1511,19 @@ function openCartModal() {
       navigator.clipboard?.writeText(buildOrderText());
       showToast('Order summary copied!');
     });
+  }
+  if (orderHistory.length) {
+    container.innerHTML += `
+      <div class="mt-4 pt-3 border-t border-pink-100 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Your Recent Orders</span>
+          <button type="button" id="clearOrderHistoryBtn" class="text-[11px] font-bold text-slate-400 hover:text-rose-500">Clear</button>
+        </div>
+        <div class="space-y-1.5 max-h-32 overflow-y-auto pr-1">
+          ${orderHistory.slice(0, 5).map(o => `<div class="flex items-center justify-between gap-2 text-[11px] bg-slate-50 border border-slate-100 rounded-xl px-3 py-2"><div class="min-w-0 truncate"><strong class="text-slate-700">${escapeHtml(o.date)}</strong> • <span class="text-slate-500">${escapeHtml(o.summary)}</span></div><span class="font-extrabold text-pink-600 shrink-0">${escapeHtml(o.total)}</span></div>`).join('')}
+        </div>
+      </div>
+    `;
   }
   document.getElementById('cartModal').classList.remove('hidden');
   if (window.lucide) lucide.createIcons();
@@ -1379,6 +1646,16 @@ function openLightbox(accountId, startIndex) {
 
 function updateLightboxView() {
   const imgEl = document.getElementById('lightboxImg');
+  imgEl.dataset.lbRetried = '0';
+  imgEl.onerror = () => {
+    if (imgEl.dataset.lbRetried === '0') {
+      const altCase = toggleGameFolderCase(imgEl.getAttribute('src') || imgEl.src);
+      if (altCase) {
+        imgEl.dataset.lbRetried = '1';
+        imgEl.src = altCase;
+      }
+    }
+  };
   imgEl.src = lightboxImages[lightboxIndex] || '';
   document.getElementById('lightboxCaption').textContent = lightboxTitle;
   document.getElementById('lightboxCounter').textContent = `${lightboxIndex + 1} / ${lightboxImages.length}`;
@@ -1519,6 +1796,8 @@ function openCurrencyOrderModal(packId, presetTier = '') {
   document.getElementById('currOrderTierInput').value = presetTier || '';
   document.getElementById('currOrderAccountInput').value = '';
   document.getElementById('currOrderBuyerName').value = '';
+  document.getElementById('currOrderCouponInput').value = '';
+  const cFb = document.getElementById('currCouponFeedback'); if (cFb) cFb.classList.add('hidden');
 
   const pmSelect = document.getElementById('currOrderPaymentMethod');
   if (currentCurrency === 'INR') pmSelect.value = 'PhonePe / GPay / Paytm';
@@ -1626,6 +1905,80 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('accountPriceFilter').addEventListener('change', renderGameAccounts);
   document.getElementById('accountSortSelect').addEventListener('change', renderGameAccounts);
 
+  document.getElementById('closePromoBannerBtn').addEventListener('click', () => {
+    sessionStorage.setItem(PROMO_CLOSED_KEY, '1');
+    document.getElementById('promoBanner').classList.add('hidden');
+  });
+  document.getElementById('openCouponsBtn').addEventListener('click', () => {
+    renderCouponsList();
+    document.getElementById('couponsModal').classList.remove('hidden');
+  });
+  document.getElementById('couponForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!Array.isArray(state.coupons)) state.coupons = getDefaultCoupons();
+    const code = document.getElementById('couponCodeInput').value.trim().toUpperCase().replace(/\s+/g, '');
+    const type = document.getElementById('couponTypeInput').value;
+    const value = Math.max(1, Number(document.getElementById('couponValueInput').value) || 0);
+    const minPkr = Math.max(0, Number(document.getElementById('couponMinInput').value) || 0);
+    if (!code) return;
+    const existing = state.coupons.findIndex(c => String(c.code).toUpperCase() === code);
+    if (existing !== -1) state.coupons[existing] = { code, type, value, minPkr, active: true };
+    else state.coupons.unshift({ code, type, value, minPkr, active: true });
+    saveState();
+    document.getElementById('couponForm').reset();
+    renderCouponsList();
+    showToast(`Coupon ${code} saved!`);
+  });
+  document.getElementById('openCustomReqBtn').addEventListener('click', () => {
+    const sel = document.getElementById('reqGameSelect');
+    sel.innerHTML = state.games.map(g => `<option value="${escapeHtml(g.name)}">${escapeHtml(g.name)}</option>`).join('') + '<option value="Other Game">Other Game</option>';
+    document.getElementById('customRequestForm').reset();
+    document.getElementById('customRequestModal').classList.remove('hidden');
+    if (window.lucide) lucide.createIcons();
+  });
+  document.getElementById('customRequestForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const g = document.getElementById('reqGameSelect').value;
+    const b = document.getElementById('reqBudgetInput').value.trim();
+    const d = document.getElementById('reqDetailsInput').value.trim();
+    const pm = document.getElementById('reqPaymentInput').value;
+    const msg = `Assalam o Alaikum! Custom Account Request:\n\nGame: ${g}\nBudget: ${b}\nRequirements: ${d}\nPayment Method: ${pm}`;
+    window.open(buildWhatsappUrl(msg), '_blank', 'noopener,noreferrer');
+    document.getElementById('customRequestModal').classList.add('hidden');
+  });
+  document.getElementById('shareStoreBtn').addEventListener('click', async () => {
+    const shareData = { title: state.settings.storeName || 'Game Accounts Marketplace', text: 'Check out verified gaming accounts & top-ups!', url: window.location.origin + window.location.pathname };
+    if (navigator.share) {
+      try { await navigator.share(shareData); return; } catch (e) {}
+    }
+    navigator.clipboard?.writeText(shareData.url);
+    showToast('Store link copied!');
+  });
+  document.getElementById('clearRecentBtn').addEventListener('click', () => {
+    recentIds = [];
+    saveArray(RECENT_KEY, recentIds);
+    renderRecentlyViewed();
+  });
+  document.getElementById('openCompareBtn').addEventListener('click', openCompareModal);
+  document.getElementById('clearCompareBtn').addEventListener('click', () => {
+    compareIds = [];
+    updateCompareBar();
+    if (currentView === 'hub') renderHub();
+    else renderGameAccounts();
+  });
+  document.getElementById('currApplyCouponBtn').addEventListener('click', () => {
+    const code = document.getElementById('currOrderCouponInput').value.trim().toUpperCase();
+    const fb = document.getElementById('currCouponFeedback');
+    const check = findValidCoupon(code, 0);
+    fb.classList.remove('hidden');
+    if (check.valid) {
+      fb.className = 'text-[11px] font-bold mt-1 text-emerald-600';
+      fb.textContent = `✔ Valid! ${check.coupon.type === 'percent' ? check.coupon.value + '% OFF' : 'Rs. ' + check.coupon.value + ' PKR OFF'}`;
+    } else {
+      fb.className = 'text-[11px] font-bold mt-1 text-rose-600';
+      fb.textContent = check.error;
+    }
+  });
   document.getElementById('openWishlistBtn').addEventListener('click', openWishlistModal);
   document.getElementById('openCartBtn').addEventListener('click', openCartModal);
   document.getElementById('openAnalyticsBtn').addEventListener('click', openAnalyticsModal);
@@ -1740,6 +2093,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('settingHours').value = state.settings.hours || '';
     document.getElementById('settingAddress').value = state.settings.address || 'Peshawar, Khyber Pakhtunkhwa, Pakistan';
     document.getElementById('settingDescription').value = state.settings.description || '';
+    document.getElementById('settingPromoText').value = state.settings.promoText !== undefined ? state.settings.promoText : '🎉 Use code AYAZ10 for 10% OFF! Instant delivery • Google receipts included';
     tempProfilePic = state.settings.profilePic || 'images/profile/profile.jpg';
     document.getElementById('settingProfilePreview').src = tempProfilePic;
     updateStorageMeter();
@@ -1881,6 +2235,54 @@ document.addEventListener('DOMContentLoaded', () => {
       openWishlistModal();
       if (currentView === 'hub') renderHub();
       else renderGameAccounts();
+      return;
+    }
+
+    if (e.target.id === 'clearOrderHistoryBtn') {
+      orderHistory = [];
+      saveArray(ORDERS_KEY, orderHistory);
+      openCartModal();
+      return;
+    }
+
+    const cmpBtn = e.target.closest('[data-toggle-compare]');
+    if (cmpBtn) {
+      e.stopPropagation();
+      const cid = cmpBtn.dataset.toggleCompare;
+      if (compareIds.includes(cid)) {
+        compareIds = compareIds.filter(x => x !== cid);
+      } else if (compareIds.length >= 3) {
+        showToast('You can compare up to 3 accounts at once.', 'info');
+      } else {
+        compareIds.push(cid);
+        showToast('Added to Compare!');
+      }
+      updateCompareBar();
+      if (!document.getElementById('compareModal').classList.contains('hidden')) openCompareModal();
+      if (currentView === 'hub') renderHub();
+      else renderGameAccounts();
+      return;
+    }
+
+    const toggleCouponBtn = e.target.closest('[data-toggle-coupon]');
+    if (toggleCouponBtn) {
+      const code = toggleCouponBtn.dataset.toggleCoupon;
+      const c = (state.coupons || []).find(x => x.code === code);
+      if (c) {
+        c.active = c.active === false;
+        saveState();
+        renderCouponsList();
+      }
+      return;
+    }
+
+    const delCouponBtn = e.target.closest('[data-delete-coupon]');
+    if (delCouponBtn) {
+      const code = delCouponBtn.dataset.deleteCoupon;
+      state.coupons = (state.coupons || []).filter(x => x.code !== code);
+      saveState();
+      renderCouponsList();
+      showToast(`Coupon ${code} removed`);
       return;
     }
 
@@ -2361,7 +2763,16 @@ document.addEventListener('DOMContentLoaded', () => {
     analytics.orderClicks = (analytics.orderClicks || 0) + 1;
     saveAnalytics();
 
-    const msg = `Assalam o Alaikum! I want to order In-Game Currency Top-Up for my own account:\n\nGame: ${game ? game.name : pack.gameId}\nPack: ${pack.title}\nPackage Wanted: ${tier}\nMy Game ID / Email: ${accountId}\nBuyer Name: ${buyer}\nPayment Method: ${payment}`;
+    const rawCoupon = document.getElementById('currOrderCouponInput').value.trim().toUpperCase();
+    const cCheck = rawCoupon ? findValidCoupon(rawCoupon, 0) : { valid: false };
+    const couponLine = cCheck.valid ? `\nCoupon Code: ${cCheck.coupon.code} (${cCheck.coupon.type === 'percent' ? cCheck.coupon.value + '% OFF' : 'Rs. ' + cCheck.coupon.value + ' PKR OFF'})` : '';
+    saveOrderRecord({
+      id: 'TOP-' + Math.floor(1000 + Math.random() * 9000),
+      date: new Date().toLocaleDateString(),
+      summary: `Top-Up: ${tier || pack.currencyType}`,
+      total: cCheck.valid ? `Coupon ${cCheck.coupon.code}` : 'Top-Up'
+    });
+    const msg = `Assalam o Alaikum! I want to order In-Game Currency Top-Up for my own account:\n\nGame: ${game ? game.name : pack.gameId}\nPack: ${pack.title}\nPackage Wanted: ${tier}\nMy Game ID / Email: ${accountId}\nBuyer Name: ${buyer}\nPayment Method: ${payment}${couponLine}`;
     window.open(buildWhatsappUrl(msg), '_blank', 'noopener,noreferrer');
     document.getElementById('currencyOrderModal').classList.add('hidden');
   });
@@ -2394,6 +2805,7 @@ document.addEventListener('DOMContentLoaded', () => {
     state.settings.hours = document.getElementById('settingHours').value.trim() || '10:00 AM - 2:00 AM (PKT)';
     state.settings.address = document.getElementById('settingAddress').value.trim() || 'Peshawar, Khyber Pakhtunkhwa, Pakistan';
     state.settings.description = document.getElementById('settingDescription').value.trim() || state.settings.description;
+    state.settings.promoText = document.getElementById('settingPromoText').value.trim();
     state.settings.profilePic = tempProfilePic || 'images/profile/profile.jpg';
     saveState();
     syncBranding();
