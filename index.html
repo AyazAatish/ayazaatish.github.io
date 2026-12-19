@@ -44,7 +44,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="sitemap" type="application/xml" title="Sitemap" href="sitemap.xml" />
-  <link rel="stylesheet" href="css/styles.css?v=12" />
+  <link rel="stylesheet" href="css/styles.css?v=14" />
 </head>
 <body class="min-h-screen flex flex-col selection:bg-pink-500 selection:text-white">
 
@@ -75,6 +75,9 @@
       <div class="flex items-center gap-2">
         <button id="openAnalyticsBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white font-bold transition-colors flex items-center gap-1">
           <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i> Analytics
+        </button>
+        <button id="openAdminOrdersBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white font-bold transition-colors flex items-center gap-1">
+          <i data-lucide="package-check" class="w-3.5 h-3.5"></i> Orders
         </button>
         <button id="openCouponsBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white font-bold transition-colors flex items-center gap-1">
           <i data-lucide="ticket" class="w-3.5 h-3.5"></i> Coupons
@@ -112,6 +115,10 @@
         </select>
 
         <!-- Saved / Wishlist -->
+        <button id="openTrackOrderBtn" type="button" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-white hover:bg-pink-50 border border-pink-200 text-slate-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors shadow-sm" title="Track Order">
+          <i data-lucide="truck" class="w-4 h-4 text-pink-500"></i>
+          <span class="hidden sm:inline">Track</span>
+        </button>
         <button id="openWishlistBtn" type="button" class="relative p-2 sm:px-3 sm:py-2 rounded-xl bg-white hover:bg-pink-50 border border-pink-200 text-slate-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors shadow-sm" title="Saved Accounts">
           <i data-lucide="heart" class="w-4 h-4 text-pink-500"></i>
           <span class="hidden lg:inline">Saved</span>
@@ -176,6 +183,7 @@
               <button id="openCustomReqBtn" type="button" class="px-4 py-3 rounded-xl bg-white hover:bg-pink-50 border border-pink-200 text-pink-600 font-bold text-sm flex items-center gap-2 transition-colors shadow-sm">
                 <i data-lucide="wand-2" class="w-4 h-4"></i> Request Custom ID
               </button>
+              <button id="openPaymentsBtn" type="button" class="px-3.5 py-3 rounded-xl bg-white hover:bg-pink-50 border border-pink-200 text-slate-700 font-bold text-sm flex items-center gap-1.5 transition-colors shadow-sm" title="Payment Methods"><i data-lucide="wallet" class="w-4 h-4 text-emerald-500"></i><span class="hidden sm:inline">Payments</span></button>
               <button id="shareStoreBtn" type="button" class="px-3.5 py-3 rounded-xl bg-white hover:bg-pink-50 border border-pink-200 text-slate-600 font-bold text-sm flex items-center gap-1.5 transition-colors shadow-sm" title="Share Store">
                 <i data-lucide="share-2" class="w-4 h-4"></i>
               </button>
@@ -223,6 +231,56 @@
       </section>
 
       <!-- In-Game Currencies & Top-Ups -->
+            <!-- DARAZ / AMAZON TRUST STRIP -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="rounded-2xl bg-white border border-pink-100 p-3.5 flex items-center gap-3 shadow-sm">
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0"><i data-lucide="shield-check" class="w-5 h-5"></i></div>
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-slate-800 truncate">Safe Verification</div>
+            <div class="text-[10px] text-slate-500 truncate">Payment proof checked</div>
+          </div>
+        </div>
+        <div class="rounded-2xl bg-white border border-pink-100 p-3.5 flex items-center gap-3 shadow-sm">
+          <div class="w-10 h-10 rounded-xl bg-pink-50 text-pink-600 flex items-center justify-center shrink-0"><i data-lucide="zap" class="w-5 h-5"></i></div>
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-slate-800 truncate">Fast Delivery</div>
+            <div class="text-[10px] text-slate-500 truncate">After seller confirm</div>
+          </div>
+        </div>
+        <div class="rounded-2xl bg-white border border-pink-100 p-3.5 flex items-center gap-3 shadow-sm">
+          <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0"><i data-lucide="key-round" class="w-5 h-5"></i></div>
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-slate-800 truncate">Full Ownership</div>
+            <div class="text-[10px] text-slate-500 truncate">Gmail + password handoff</div>
+          </div>
+        </div>
+        <div class="rounded-2xl bg-white border border-pink-100 p-3.5 flex items-center gap-3 shadow-sm">
+          <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0"><i data-lucide="wallet" class="w-5 h-5"></i></div>
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-slate-800 truncate">Global Payments</div>
+            <div class="text-[10px] text-slate-500 truncate">PK • IN • BD • USDT</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FLASH DEALS (TEMU / DARAZ STYLE) -->
+      <section id="flashDealsSection" class="rounded-3xl bg-gradient-to-br from-rose-500 via-pink-500 to-fuchsia-600 p-4 sm:p-5 text-white shadow-lg space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center"><i data-lucide="flame" class="w-5 h-5 text-amber-300 fill-amber-300"></i></div>
+            <div>
+              <h2 class="text-lg sm:text-xl font-black leading-tight">Flash Deals</h2>
+              <p class="text-[11px] text-white/85 font-semibold">Limited-time picks — grab before stock runs out</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 bg-white/15 backdrop-blur-sm px-3 py-1.5 rounded-xl border border-white/20">
+            <span class="text-[10px] uppercase tracking-wider font-bold text-white/85">Ends in</span>
+            <span id="flashCountdown" class="font-mono text-sm font-black text-amber-200">06:00:00</span>
+          </div>
+        </div>
+        <div id="flashDealsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+      </section>
+
       <section id="currencyPacksSection" class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -569,6 +627,18 @@
             <option value="price-asc">Price: Low to High</option>
             <option value="price-desc">Price: High to Low</option>
           </select>
+        </div>
+      </div>
+      <div id="budgetChipsRow" class="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button type="button" data-budget-chip="all" class="budget-chip px-3 py-1 rounded-full bg-pink-500 text-white text-[11px] font-bold shrink-0">All Budgets</button>
+          <button type="button" data-budget-chip="under5k" class="budget-chip px-3 py-1 rounded-full bg-white border border-pink-200 text-slate-600 hover:bg-pink-50 text-[11px] font-bold shrink-0">Under Rs. 5k</button>
+          <button type="button" data-budget-chip="5k15k" class="budget-chip px-3 py-1 rounded-full bg-white border border-pink-200 text-slate-600 hover:bg-pink-50 text-[11px] font-bold shrink-0">Rs. 5k – 15k</button>
+          <button type="button" data-budget-chip="15kplus" class="budget-chip px-3 py-1 rounded-full bg-white border border-pink-200 text-slate-600 hover:bg-pink-50 text-[11px] font-bold shrink-0">Premium 15k+</button>
+        </div>
+        <div class="flex items-center gap-1 bg-white border border-pink-200 rounded-xl p-0.5 shrink-0">
+          <button type="button" id="viewModeGridBtn" class="px-2.5 py-1 rounded-lg bg-pink-500 text-white text-[11px] font-bold" title="Grid View">Grid</button>
+          <button type="button" id="viewModeListBtn" class="px-2.5 py-1 rounded-lg text-slate-500 hover:bg-pink-50 text-[11px] font-bold" title="Compact List">List</button>
         </div>
       </div>
 
@@ -1228,9 +1298,99 @@
     <i data-lucide="arrow-up" class="w-5 h-5"></i>
   </button>
 
+    <!-- TRACK ORDER & PAYMENT PROOF MODAL -->
+  <div id="trackOrderModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="glass-strong rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 animate-in shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-black text-slate-800 flex items-center gap-2"><i data-lucide="truck" class="w-5 h-5 text-pink-500"></i> Track Order &amp; Proof</h3>
+          <p class="text-xs text-slate-500">Upload payment proof &amp; check delivery status</p>
+        </div>
+        <button type="button" data-close-modal="trackOrderModal" class="p-2 rounded-xl hover:bg-pink-50 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="flex gap-2">
+        <input id="trackOrderInput" type="text" placeholder="Enter Order ID (e.g. ORD-4821)" class="flex-1 px-3 py-2.5 rounded-xl bg-white border border-pink-200 text-xs font-extrabold uppercase text-slate-800 focus:outline-none focus:border-pink-500" />
+        <button id="trackOrderLookupBtn" type="button" class="px-4 py-2.5 rounded-xl btn-pink-gradient text-white text-xs font-bold">Track</button>
+      </div>
+
+      <div id="trackOrderResult" class="space-y-4"></div>
+
+      <div class="rounded-2xl bg-pink-50/80 border border-pink-200 p-3.5 space-y-2">
+        <div class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5"><i data-lucide="upload-cloud" class="w-4 h-4 text-pink-600"></i> Upload Payment Screenshot</div>
+        <p class="text-[11px] text-slate-600">Select your payment receipt screenshot to attach a preview and notify Ayaz Aatish on WhatsApp for fast confirmation.</p>
+        <input id="proofOrderFileInput" type="file" accept="image/*" class="block w-full text-[11px] text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-pink-500 file:text-white file:font-bold hover:file:bg-pink-600" />
+        <div id="proofOrderPreviewWrap" class="hidden space-y-2">
+          <img id="proofOrderPreviewImg" alt="Payment proof preview" class="w-full max-h-48 object-contain rounded-xl border border-pink-200 bg-white" />
+          <button id="submitProofWaBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-extrabold flex items-center justify-center gap-2">
+            <i data-lucide="send" class="w-4 h-4"></i> Notify Seller on WhatsApp
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN ORDERS & VAULT CONSOLE MODAL -->
+  <div id="adminOrdersModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="glass-strong rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 animate-in shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-black text-slate-800 flex items-center gap-2"><i data-lucide="package-check" class="w-5 h-5 text-pink-500"></i> Orders &amp; Delivery Console</h3>
+          <p class="text-xs text-slate-500">Review device orders &amp; update WhatsApp delivery status</p>
+        </div>
+        <button type="button" data-close-modal="adminOrdersModal" class="p-2 rounded-xl hover:bg-pink-50 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 text-[11px] text-emerald-800 font-semibold">✔ Safe WhatsApp Delivery Mode — No passwords or sensitive credentials are stored on this public website. Confirm payments on WhatsApp and send details privately.</div>
+        <p id="vaultApiStatus" class="text-[11px] text-slate-500"></p>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Device Order Queue</h4>
+          <button id="clearAdminOrdersBtn" type="button" class="text-[11px] font-bold text-slate-400 hover:text-rose-600">Clear All</button>
+        </div>
+        <div id="adminOrdersList" class="space-y-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+    <!-- PAYMENT METHODS QUICK MODAL -->
+  <div id="paymentInfoModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-strong rounded-3xl max-w-md w-full p-5 sm:p-6 space-y-4 animate-in shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-black text-slate-800 flex items-center gap-2"><i data-lucide="wallet" class="w-5 h-5 text-pink-500"></i> Accepted Payments</h3>
+          <p class="text-xs text-slate-500">Fast verification worldwide</p>
+        </div>
+        <button type="button" data-close-modal="paymentInfoModal" class="p-2 rounded-xl hover:bg-pink-50 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-3">
+          <div class="font-extrabold text-emerald-800">🇵🇰 Pakistan</div>
+          <div class="text-emerald-700 mt-0.5">Easypaisa, JazzCash, SadaPay, NayaPay &amp; Bank Transfer</div>
+        </div>
+        <div class="rounded-2xl bg-orange-50 border border-orange-200 p-3">
+          <div class="font-extrabold text-orange-800">🇮🇳 India</div>
+          <div class="text-orange-700 mt-0.5">G Pay, PhonePe, Paytm &amp; Bank Transfer</div>
+        </div>
+        <div class="rounded-2xl bg-sky-50 border border-sky-200 p-3">
+          <div class="font-extrabold text-sky-800">🇧🇩 Bangladesh</div>
+          <div class="text-sky-700 mt-0.5">Nagad &amp; bKash</div>
+        </div>
+        <div class="rounded-2xl bg-amber-50 border border-amber-200 p-3">
+          <div class="font-extrabold text-amber-800">🌍 Global / Crypto</div>
+          <div class="text-amber-700 mt-0.5">Binance USDT, Bitget &amp; international options</div>
+        </div>
+      </div>
+      <a href="https://wa.me/923268878899" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-extrabold flex items-center justify-center gap-2">
+        <i data-lucide="message-circle" class="w-4 h-4"></i> Ask for Payment Details on WhatsApp
+      </a>
+    </div>
+  </div>
+
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <script src="js/data.js?v=12"></script>
-  <script src="js/app.js?v=12"></script>
+  <script src="js/data.js?v=14"></script>
+  <script src="js/app.js?v=14"></script>
 </body>
 </html>

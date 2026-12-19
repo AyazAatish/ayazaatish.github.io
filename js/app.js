@@ -1473,6 +1473,9 @@ function openCartModal() {
 
       <form id="cartOrderForm" class="mt-4 pt-4 border-t border-pink-100 space-y-3">
         <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${(state.coupons || []).filter(c => c.active !== false).slice(0, 3).map(c => `<button type="button" data-quick-coupon="${escapeHtml(c.code)}" class="px-2 py-0.5 rounded-lg bg-pink-50 hover:bg-pink-100 border border-pink-200 text-pink-700 text-[10px] font-extrabold">Tap: ${escapeHtml(c.code)}</button>`).join('')}
+          </div>
           <div class="flex gap-2">
             <input id="cartCouponInput" type="text" value="${escapeHtml(appliedCartCoupon || '')}" placeholder="Coupon code (e.g. AYAZ10)" class="flex-1 px-3 py-2 rounded-xl bg-white border border-pink-200 text-xs font-extrabold uppercase text-slate-800 focus:outline-none focus:border-pink-500" />
             <button id="cartApplyCouponBtn" type="button" class="px-3.5 py-2 rounded-xl bg-pink-100 hover:bg-pink-200 text-pink-700 text-xs font-bold">Apply</button>
@@ -3052,4 +3055,360 @@ Review: ${text}`;
     }, { passive: true });
     topBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
   }
+});
+
+
+// === v13: Daraz / Temu / Amazon Style Flash Deals, Order Tracker & Vault Console ===
+const VAULT_API_KEY = 'ayaz_vault_api_url_v1';
+const ORDER_STATUSES_KEY = 'ayaz_order_statuses_v1';
+
+function getVaultApiUrl() {
+  try { return (localStorage.getItem(VAULT_API_KEY) || '').trim(); } catch (e) { return ''; }
+}
+
+function loadOrderMeta() {
+  try { return JSON.parse(localStorage.getItem(ORDER_STATUSES_KEY) || '{}') || {}; } catch (e) { return {}; }
+}
+
+function saveOrderMeta(meta) {
+  try { localStorage.setItem(ORDER_STATUSES_KEY, JSON.stringify(meta)); } catch (e) {}
+}
+
+let currentProofPreviewDataUrl = '';
+let activeTrackedOrderId = '';
+
+function startFlashCountdown() {
+  const el = document.getElementById('flashCountdown');
+  if (!el) return;
+  const getEndTime = () => {
+    const now = new Date();
+    const next = new Date(now);
+    next.setHours(Math.ceil((now.getHours() + 0.01) / 6) * 6, 0, 0, 0);
+    if (next <= now) next.setHours(next.getHours() + 6);
+    return next.getTime();
+  };
+  let target = getEndTime();
+  const tick = () => {
+    let diff = Math.max(0, target - Date.now());
+    if (diff === 0) target = getEndTime();
+    const hrs = Math.floor(diff / 3600000);
+    const mins = Math.floor((diff % 3600000) / 60000);
+    const secs = Math.floor((diff % 60000) / 1000);
+    el.textContent = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
+  tick();
+  setInterval(tick, 1000);
+}
+
+function renderFlashDeals() {
+  const section = document.getElementById('flashDealsSection');
+  const grid = document.getElementById('flashDealsGrid');
+  if (!section || !grid) return;
+  const avail = state.accounts.filter(a => !isAccountSoldOut(a));
+  const onSale = avail.filter(a => getSaleInfo(a).onSale);
+  const picks = (onSale.length ? onSale : avail).slice(0, 3);
+  if (!picks.length) {
+    section.classList.add('hidden');
+    return;
+  }
+  section.classList.remove('hidden');
+  grid.innerHTML = picks.map(acc => {
+    const game = state.games.find(g => g.id === acc.gameId);
+    const gName = game ? game.name : 'Game';
+    const fbCover = game ? game.cover : '';
+    const pic = (acc.images && acc.images.length) ? acc.images[0] : fbCover;
+    const sale = getSaleInfo(acc);
+    const stock = getAccountStock(acc);
+    return `
+      <article data-view-account="${escapeHtml(acc.id)}" class="cursor-pointer rounded-2xl bg-white text-slate-800 p-3 flex items-center gap-3 shadow-md hover:shadow-xl transition-all hover:-translate-y-0.5">
+        <div class="relative w-20 h-20 rounded-xl overflow-hidden bg-pink-50 shrink-0">
+          <img src="${escapeHtml(normalizeGitHubMediaPath(pic))}" data-fallback="${escapeHtml(normalizeGitHubMediaPath(fbCover))}" loading="lazy" alt="${escapeHtml(acc.title)}" class="w-full h-full object-cover" />
+          ${sale.onSale ? `<span class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-black">-${sale.pct}%</span>` : '<span class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-amber-400 text-slate-900 text-[9px] font-black">HOT</span>'}
+        </div>
+        <div class="min-w-0 flex-1 space-y-1">
+          <div class="text-[10px] font-bold text-pink-600 truncate">${escapeHtml(gName)} • #${escapeHtml(acc.id)}</div>
+          <h3 class="text-xs sm:text-sm font-extrabold text-slate-800 line-clamp-1">${escapeHtml(acc.title)}</h3>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-black text-rose-600">${formatAccountPrice(acc, true)}</span>
+            <span class="px-2 py-0.5 rounded-full bg-pink-50 text-pink-700 text-[10px] font-bold">Left: ${stock}</span>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('');
+  attachImageFallbacks(grid);
+}
+
+function getOrderStageIndex(status) {
+  if (status === 'delivered') return 3;
+  if (status === 'approved') return 2;
+  if (status === 'proof_sent') return 1;
+  return 0;
+}
+
+function renderTrackOrderResult(orderIdRaw) {
+  const wrap = document.getElementById('trackOrderResult');
+  if (!wrap) return;
+  const orderId = String(orderIdRaw || '').trim().toUpperCase();
+  const metaAll = loadOrderMeta();
+  const rec = (typeof orderHistory !== 'undefined' ? orderHistory : []).find(o => String(o.orderId || o.id || '').toUpperCase() === orderId);
+  const meta = metaAll[orderId] || {};
+
+  if (!orderId) {
+    const recent = (typeof orderHistory !== 'undefined' ? orderHistory : []).slice(0, 4);
+    wrap.innerHTML = recent.length
+      ? `<div class="space-y-1.5"><div class="text-[11px] font-bold text-slate-500">Your Recent Orders on this device:</div><div class="flex flex-wrap gap-1.5">${recent.map(o => {
+          const oid = String(o.orderId || o.id || '');
+          return `<button type="button" data-pick-track="${escapeHtml(oid)}" class="px-2.5 py-1 rounded-lg bg-pink-50 hover:bg-pink-100 border border-pink-200 text-pink-700 text-[11px] font-mono font-bold">${escapeHtml(oid)}</button>`;
+        }).join('')}</div></div>`
+      : '<div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-xs text-slate-500 text-center">Place an order from the Cart or enter your Order ID above to track delivery.</div>';
+    return;
+  }
+
+  activeTrackedOrderId = orderId;
+  const status = meta.status || (rec ? 'placed' : 'proof_sent');
+  const stageIdx = getOrderStageIndex(status);
+  const steps = ['Order Placed', 'Proof Sent', 'Confirming', 'Delivered'];
+  const statusLabel = status === 'delivered' ? 'Delivered' : status === 'approved' ? 'Approved — Ready to Deliver' : status === 'proof_sent' ? 'Waiting for Seller Confirmation' : 'Awaiting Payment Screenshot';
+  const vaultUrl = getVaultApiUrl();
+
+  wrap.innerHTML = `
+    <div class="rounded-2xl bg-white border border-pink-200 p-4 space-y-3 shadow-sm">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-mono text-xs font-black text-slate-800">${escapeHtml(orderId)}</span>
+        <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold ${status === 'delivered' ? 'bg-emerald-100 text-emerald-700' : status === 'approved' ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700'}">${statusLabel}</span>
+      </div>
+      <div class="grid grid-cols-4 gap-1.5 pt-1">
+        ${steps.map((lbl, i) => `
+          <div class="flex flex-col items-center text-center gap-1">
+            <div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black ${i <= stageIdx ? 'bg-pink-500 text-white' : 'bg-slate-100 text-slate-400'}">${i <= stageIdx ? '✓' : i + 1}</div>
+            <span class="text-[9px] font-bold ${i <= stageIdx ? 'text-pink-600' : 'text-slate-400'} leading-tight">${lbl}</span>
+          </div>
+        `).join('')}
+      </div>
+      <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-[11px] text-slate-600 space-y-1">
+        <div class="font-extrabold text-slate-800 flex items-center gap-1.5"><i data-lucide="lock" class="w-3.5 h-3.5 text-pink-500"></i> Private WhatsApp Delivery</div>
+        ${status === 'delivered'
+          ? `<p class="text-emerald-700 font-semibold">${vaultUrl ? 'Payment verified! Check your WhatsApp chat with Ayaz Aatish for private delivery.' : 'Seller marked this order Delivered — check your WhatsApp chat with Ayaz Aatish for your Gmail & password.'}</p>`
+          : `<p>Once Ayaz Aatish confirms your payment screenshot on WhatsApp, your account details will be sent privately.</p>`}
+      </div>
+    </div>
+  `;
+  if (window.lucide) lucide.createIcons();
+}
+
+function renderAdminOrdersConsole() {
+  const listEl = document.getElementById('adminOrdersList');
+  const urlInput = document.getElementById('vaultApiUrlInput');
+  const statusEl = document.getElementById('vaultApiStatus');
+  if (urlInput) urlInput.value = getVaultApiUrl();
+  if (statusEl) {
+    statusEl.textContent = getVaultApiUrl()
+      ? '✔ Vault API URL saved on this device.'
+      : 'Safe WhatsApp delivery active.';
+  }
+  if (!listEl) return;
+  const metaAll = loadOrderMeta();
+  const orders = (typeof orderHistory !== 'undefined' ? orderHistory : []);
+  if (!orders.length) {
+    listEl.innerHTML = '<div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-xs text-slate-500 text-center">No orders stored on this device yet.</div>';
+    return;
+  }
+  listEl.innerHTML = orders.map(o => {
+    const oid = String(o.orderId || o.id || 'ORD');
+    const st = (metaAll[oid] && metaAll[oid].status) || 'placed';
+    return `
+      <div class="rounded-2xl bg-white border border-pink-100 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="space-y-0.5 min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="font-mono text-xs font-black text-slate-800">${escapeHtml(oid)}</span>
+            <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase ${st === 'delivered' ? 'bg-emerald-100 text-emerald-700' : st === 'approved' ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700'}">${escapeHtml(st.replace('_', ' '))}</span>
+          </div>
+          <div class="text-[11px] text-slate-600 truncate">${escapeHtml(o.buyer || 'Customer')} • ${escapeHtml(o.method || '')} • ${escapeHtml(o.total || '')}</div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" data-admin-order-status="approved" data-order-id="${escapeHtml(oid)}" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-[10px] font-bold">Approve</button>
+          <button type="button" data-admin-order-status="delivered" data-order-id="${escapeHtml(oid)}" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold">Deliver</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+document.addEventListener('click', (e) => {
+  const pickTrack = e.target.closest('[data-pick-track]');
+  if (pickTrack) {
+    const oid = pickTrack.getAttribute('data-pick-track');
+    const inp = document.getElementById('trackOrderInput');
+    if (inp) inp.value = oid;
+    renderTrackOrderResult(oid);
+    return;
+  }
+  const stBtn = e.target.closest('[data-admin-order-status]');
+  if (stBtn && isAdmin) {
+    const oid = stBtn.getAttribute('data-order-id');
+    const st = stBtn.getAttribute('data-admin-order-status');
+    const metaAll = loadOrderMeta();
+    metaAll[oid] = { ...(metaAll[oid] || {}), status: st, updatedAt: Date.now() };
+    saveOrderMeta(metaAll);
+    renderAdminOrdersConsole();
+    showToast(`Order ${oid} marked ${st}!`);
+  }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  startFlashCountdown();
+  renderFlashDeals();
+
+  const openTrack = document.getElementById('openTrackOrderBtn');
+  const trackModal = document.getElementById('trackOrderModal');
+  if (openTrack && trackModal) {
+    openTrack.addEventListener('click', () => {
+      renderTrackOrderResult('');
+      trackModal.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    });
+  }
+
+  const lookupBtn = document.getElementById('trackOrderLookupBtn');
+  if (lookupBtn) {
+    lookupBtn.addEventListener('click', () => {
+      const oid = document.getElementById('trackOrderInput').value.trim();
+      renderTrackOrderResult(oid);
+    });
+  }
+
+  const proofInput = document.getElementById('proofOrderFileInput');
+  if (proofInput) {
+    proofInput.addEventListener('change', (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        currentProofPreviewDataUrl = String(reader.result || '');
+        const img = document.getElementById('proofOrderPreviewImg');
+        const wrap = document.getElementById('proofOrderPreviewWrap');
+        if (img) img.src = currentProofPreviewDataUrl;
+        if (wrap) wrap.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  const notifyWaBtn = document.getElementById('submitProofWaBtn');
+  if (notifyWaBtn) {
+    notifyWaBtn.addEventListener('click', () => {
+      const oid = (document.getElementById('trackOrderInput').value.trim() || activeTrackedOrderId || 'NEW-ORDER').toUpperCase();
+      const metaAll = loadOrderMeta();
+      metaAll[oid] = { ...(metaAll[oid] || {}), status: 'proof_sent', updatedAt: Date.now() };
+      saveOrderMeta(metaAll);
+      renderTrackOrderResult(oid);
+      const msg = `Assalam o Alaikum! Payment proof ready for verification.
+Order ID: ${oid}
+I have uploaded my payment screenshot — I am attaching it below now for fast confirmation and Gmail/password delivery.`;
+      window.open(buildWhatsappUrl(msg), '_blank', 'noopener,noreferrer');
+      showToast('Opening WhatsApp — attach your screenshot to send!');
+    });
+  }
+
+  const openAdminOrders = document.getElementById('openAdminOrdersBtn');
+  const adminOrdersModal = document.getElementById('adminOrdersModal');
+  if (openAdminOrders && adminOrdersModal) {
+    openAdminOrders.addEventListener('click', () => {
+      if (!isAdmin) return;
+      renderAdminOrdersConsole();
+      adminOrdersModal.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    });
+  }
+
+  const saveVaultBtn = document.getElementById('saveVaultApiBtn');
+  if (saveVaultBtn) {
+    saveVaultBtn.addEventListener('click', () => {
+      const val = document.getElementById('vaultApiUrlInput').value.trim();
+      try { localStorage.setItem(VAULT_API_KEY, val); } catch (e) {}
+      renderAdminOrdersConsole();
+      showToast('Vault API URL saved!');
+    });
+  }
+
+  const clearAdminOrdersBtn = document.getElementById('clearAdminOrdersBtn');
+  if (clearAdminOrdersBtn) {
+    clearAdminOrdersBtn.addEventListener('click', () => {
+      if (typeof orderHistory !== 'undefined') orderHistory = [];
+      try { localStorage.removeItem(ORDERS_KEY); } catch (e) {}
+      saveOrderMeta({});
+      renderAdminOrdersConsole();
+      showToast('Order queue cleared.');
+    });
+  }
+});
+
+
+// === v14: Budget Chips, Grid/List View Toggle, Quick Coupon Tap & Payments Modal ===
+let currentViewMode = 'grid';
+
+document.addEventListener('click', (e) => {
+  const qc = e.target.closest('[data-quick-coupon]');
+  if (qc) {
+    const code = qc.getAttribute('data-quick-coupon');
+    const inp = document.getElementById('cartCouponInput');
+    const btn = document.getElementById('cartApplyCouponBtn');
+    if (inp && btn) {
+      inp.value = code;
+      btn.click();
+    }
+    return;
+  }
+  const bc = e.target.closest('[data-budget-chip]');
+  if (bc) {
+    const mode = bc.getAttribute('data-budget-chip');
+    document.querySelectorAll('.budget-chip').forEach(el => {
+      el.classList.remove('bg-pink-500', 'text-white');
+      el.classList.add('bg-white', 'border', 'border-pink-200', 'text-slate-600');
+    });
+    bc.classList.add('bg-pink-500', 'text-white');
+    bc.classList.remove('bg-white', 'border', 'border-pink-200', 'text-slate-600');
+    const pf = document.getElementById('accountPriceFilter');
+    if (pf) {
+      if (mode === 'all') pf.value = 'all';
+      else if (mode === 'under5k') pf.value = '0-5000';
+      else if (mode === '5k15k') pf.value = '5000-15000';
+      else if (mode === '15kplus') pf.value = '15000-999999';
+      renderGameDetail();
+    }
+    return;
+  }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  const openPay = document.getElementById('openPaymentsBtn');
+  const payModal = document.getElementById('paymentInfoModal');
+  if (openPay && payModal) {
+    openPay.addEventListener('click', () => {
+      payModal.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    });
+  }
+
+  const gridBtn = document.getElementById('viewModeGridBtn');
+  const listBtn = document.getElementById('viewModeListBtn');
+  const applyViewMode = (mode) => {
+    currentViewMode = mode;
+    const grid = document.getElementById('accountsGrid');
+    if (grid) {
+      if (mode === 'list') {
+        grid.classList.remove('md:grid-cols-2', 'xl:grid-cols-3');
+        grid.classList.add('grid-cols-1');
+      } else {
+        grid.classList.add('md:grid-cols-2', 'xl:grid-cols-3');
+      }
+    }
+    if (gridBtn && listBtn) {
+      gridBtn.className = mode === 'grid' ? 'px-2.5 py-1 rounded-lg bg-pink-500 text-white text-[11px] font-bold' : 'px-2.5 py-1 rounded-lg text-slate-500 hover:bg-pink-50 text-[11px] font-bold';
+      listBtn.className = mode === 'list' ? 'px-2.5 py-1 rounded-lg bg-pink-500 text-white text-[11px] font-bold' : 'px-2.5 py-1 rounded-lg text-slate-500 hover:bg-pink-50 text-[11px] font-bold';
+    }
+  };
+  if (gridBtn) gridBtn.addEventListener('click', () => applyViewMode('grid'));
+  if (listBtn) listBtn.addEventListener('click', () => applyViewMode('list'));
 });
