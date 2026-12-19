@@ -584,7 +584,7 @@ function renderHub() {
       return `
         <article data-open-game="${escapeHtml(game.id)}" class="group cursor-pointer rounded-3xl bg-white border border-pink-100 overflow-hidden card-glow flex flex-col shadow-sm">
           <div class="relative aspect-[16/10] overflow-hidden bg-gradient-to-br from-pink-100 to-rose-50">
-            <img src="${escapeHtml(game.cover)}" data-cover-fallback="${escapeHtml(game.name)}" alt="${escapeHtml(game.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+            <img src="${escapeHtml(normalizeGitHubMediaPath(game.cover))}" data-cover-fallback="${escapeHtml(game.name)}" alt="${escapeHtml(game.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
             <div class="absolute inset-0 bg-gradient-to-t from-slate-900/65 via-slate-900/10 to-transparent"></div>
             <div class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-md border border-pink-100 text-[11px] font-bold text-pink-600 shadow-sm">
               ${escapeHtml(game.category)}
@@ -640,37 +640,89 @@ function renderFeaturedAccounts() {
   attachImageFallbacks(container);
 }
 
+function normalizeGitHubMediaPath(src) {
+  let s = String(src || '');
+  if (!s || s.startsWith('data:') || s.startsWith('blob:') || s.startsWith('http')) return s;
+  s = s
+    .replace('images/covers/hcr2/', 'images/covers/HCR2/')
+    .replace('images/covers/wcc3/', 'images/covers/WCC3/')
+    .replace('images/accounts/hcr2/', 'images/accounts/HCR2/')
+    .replace('images/accounts/wcc3/', 'images/accounts/WCC3/');
+  // Known GitHub covers are stored as cover.jpg inside HCR2, WCC3, dream-cricket
+  s = s.replace(/^(images\/covers\/(?:HCR2|WCC3|dream-cricket)\/cover)\.svg$/i, '$1.jpg');
+  return s;
+}
+
 function toggleGameFolderCase(src) {
   const s = String(src || '');
   if (s.includes('images/accounts/hcr2/')) return s.replace('images/accounts/hcr2/', 'images/accounts/HCR2/');
   if (s.includes('images/accounts/HCR2/')) return s.replace('images/accounts/HCR2/', 'images/accounts/hcr2/');
   if (s.includes('images/accounts/wcc3/')) return s.replace('images/accounts/wcc3/', 'images/accounts/WCC3/');
   if (s.includes('images/accounts/WCC3/')) return s.replace('images/accounts/WCC3/', 'images/accounts/wcc3/');
+  if (s.includes('images/covers/hcr2/')) return s.replace('images/covers/hcr2/', 'images/covers/HCR2/');
+  if (s.includes('images/covers/HCR2/')) return s.replace('images/covers/HCR2/', 'images/covers/hcr2/');
+  if (s.includes('images/covers/wcc3/')) return s.replace('images/covers/wcc3/', 'images/covers/WCC3/');
+  if (s.includes('images/covers/WCC3/')) return s.replace('images/covers/WCC3/', 'images/covers/wcc3/');
   return '';
 }
 
+function buildImageRetryCandidates(src, fallbackSrc) {
+  const list = [];
+  const pushUnique = (val) => {
+    const v = String(val || '').trim();
+    if (!v || list.includes(v)) return;
+    list.push(v);
+  };
+  const expandCover = (p) => {
+    if (!p || p.startsWith('data:') || p.startsWith('blob:')) {
+      pushUnique(p);
+      return;
+    }
+    const norm = normalizeGitHubMediaPath(p);
+    pushUnique(norm);
+    pushUnique(p);
+    const altCase = toggleGameFolderCase(norm);
+    if (altCase) pushUnique(altCase);
+    const m = norm.match(/^(images\/covers\/([^/]+)\/cover)\.(jpg|jpeg|png|webp|svg)$/i);
+    if (m) {
+      const folder = m[2];
+      const folders = [folder];
+      if (folder.toLowerCase() === 'hcr2') folders.push('HCR2', 'hcr2');
+      if (folder.toLowerCase() === 'wcc3') folders.push('WCC3', 'wcc3');
+      if (folder.toLowerCase() === 'dream-cricket') folders.push('dream-cricket', 'Dream-Cricket');
+      const exts = ['jpg', 'jpeg', 'png', 'webp', 'svg'];
+      [...new Set(folders)].forEach(f => {
+        exts.forEach(ext => pushUnique(`images/covers/${f}/cover.${ext}`));
+      });
+    }
+  };
+  expandCover(src);
+  if (fallbackSrc) expandCover(fallbackSrc);
+  return list;
+}
+
 function attachImageFallbacks(root) {
+  if (!root) return;
   root.querySelectorAll('img[data-cover-fallback], img[data-fallback]').forEach(img => {
+    if (img.dataset.fbBound === '1') return;
+    img.dataset.fbBound = '1';
+    const rawSrc = img.getAttribute('src') || '';
+    const fb = (img.dataset.fallback || '').trim();
+    const candidates = buildImageRetryCandidates(rawSrc, fb);
+    img.dataset.fbCandidates = JSON.stringify(candidates);
+    img.dataset.fbIdx = '0';
+
     img.addEventListener('error', () => {
-      const step = Number(img.dataset.fbStep || 0);
-      if (step === 0) {
-        const altCase = toggleGameFolderCase(img.getAttribute('src') || img.src);
-        if (altCase) {
-          img.dataset.fbStep = '1';
-          img.src = altCase;
-          return;
-        }
-      }
-      const fb = (img.dataset.fallback || '').trim();
-      let fbAbs = '';
-      if (fb) {
-        try { fbAbs = new URL(fb, window.location.href).href; } catch (e) { fbAbs = fb; }
-      }
-      if (step < 2 && fb && img.src !== fbAbs) {
-        img.dataset.fbStep = '2';
-        img.src = fb;
-      } else if (step < 3) {
-        img.dataset.fbStep = '3';
+      let cands = [];
+      try { cands = JSON.parse(img.dataset.fbCandidates || '[]'); } catch (e) { cands = []; }
+      let idx = Number(img.dataset.fbIdx || 0) + 1;
+      const curRaw = img.getAttribute('src') || '';
+      while (idx < cands.length && cands[idx] === curRaw) idx += 1;
+      if (idx < cands.length) {
+        img.dataset.fbIdx = String(idx);
+        img.src = cands[idx];
+      } else if (img.dataset.fbSvgDone !== '1') {
+        img.dataset.fbSvgDone = '1';
         img.src = createFallbackSvgDataUri(img.dataset.coverFallback || img.alt || 'Game');
       }
     });
@@ -775,13 +827,13 @@ function renderAccountCardHtml(acc, compact = false) {
     return `
       <article class="rounded-3xl bg-white border border-pink-100 overflow-hidden card-glow flex flex-col justify-between shadow-sm">
         <div class="relative aspect-[16/10] bg-pink-50 cursor-pointer" data-view-account="${escapeHtml(acc.id)}">
-          <img src="${escapeHtml(pics[0])}" data-fallback="${escapeHtml(fallbackCover)}" loading="lazy" alt="${escapeHtml(acc.title)}" class="w-full h-full object-cover" />
+          <img src="${escapeHtml(normalizeGitHubMediaPath(pics[0]))}" data-fallback="${escapeHtml(normalizeGitHubMediaPath(fallbackCover))}" loading="lazy" alt="${escapeHtml(acc.title)}" class="w-full h-full object-cover" />
           <div class="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent"></div>
           <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 text-pink-600 text-[10px] font-extrabold shadow-sm">${escapeHtml(gameName)}</span>
           <button type="button" data-toggle-wishlist="${escapeHtml(acc.id)}" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 flex items-center justify-center shadow-sm hover:scale-110 transition-transform" title="Save to Wishlist">
             <i data-lucide="heart" class="w-4 h-4 ${isSaved ? 'fill-pink-500 text-pink-500' : 'text-slate-500'}"></i>
           </button>
-          <span class="absolute bottom-3 left-3 px-2.5 py-0.5 rounded-md bg-black/50 text-white font-mono text-[10px] font-bold">#${escapeHtml(acc.id)}</span>
+          <button type="button" data-copy-id="${escapeHtml(acc.id)}" title="Copy Account ID" class="absolute bottom-3 left-3 px-2.5 py-0.5 rounded-md bg-black/55 hover:bg-pink-600 text-white font-mono text-[10px] font-bold transition-colors">#${escapeHtml(acc.id)}</button>
         </div>
         <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
           <div>
@@ -951,7 +1003,7 @@ function renderGameAccounts() {
   } else {
     document.getElementById('selectedGameBanner').innerHTML = `
       <div class="relative h-44 sm:h-52">
-        <img src="${escapeHtml(game.cover)}" data-cover-fallback="${escapeHtml(game.name)}" alt="${escapeHtml(game.name)}" class="w-full h-full object-cover opacity-75" />
+        <img src="${escapeHtml(normalizeGitHubMediaPath(game.cover))}" data-cover-fallback="${escapeHtml(game.name)}" alt="${escapeHtml(game.name)}" class="w-full h-full object-cover opacity-75" />
         <div class="absolute inset-0 bg-gradient-to-r from-white via-white/85 to-white/15"></div>
         <div class="absolute inset-0 p-6 sm:p-8 flex flex-col justify-end">
           <div class="flex flex-wrap items-center gap-2 mb-2">
@@ -1446,6 +1498,8 @@ function openCartModal() {
             <select id="orderPaymentMethod" class="w-full px-3 py-2 rounded-xl bg-white border border-pink-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-pink-500">
               <option value="Easypaisa" ${currentCurrency === 'PKR' ? 'selected' : ''}>Easypaisa (PK)</option>
               <option value="JazzCash">JazzCash (PK)</option>
+              <option value="SadaPay">SadaPay (PK)</option>
+              <option value="NayaPay">NayaPay (PK)</option>
               <option value="Bank Transfer">Bank Transfer (PK)</option>
               <option value="PhonePe / GPay / Paytm" ${currentCurrency === 'INR' ? 'selected' : ''}>PhonePe / GPay / Paytm (IN)</option>
               <option value="bKash / Nagad" ${currentCurrency === 'BDT' ? 'selected' : ''}>bKash / Nagad (BD)</option>
@@ -2834,4 +2888,168 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof confirmCallback === 'function') confirmCallback();
     confirmCallback = null;
   });
+});
+
+
+// === v12: Buyer Reviews, Search Jump, Copy ID & Back-to-Top ===
+const REVIEWS_KEY = 'ayaz_marketplace_reviews_v1';
+const DEFAULT_REVIEWS = [
+  { id: 'rev-1', name: 'Usman K.', game: 'Dream Cricket 26', rating: 5, text: 'Fast delivery on WhatsApp! Account details received right after Easypaisa payment and everything matched the screenshots.', date: 'Verified Buyer' },
+  { id: 'rev-2', name: 'Bilal A.', game: 'Hill Climb Racing 2', rating: 5, text: 'Trusted seller. Bought HCR2 account with 14000+ garage power — smooth transfer and zero issues.', date: 'Verified Buyer' },
+  { id: 'rev-3', name: 'Arjun M.', game: 'Dream Cricket Gems', rating: 5, text: 'Best prices for gems top-up. Paid via G Pay and got my order quickly with receipt.', date: 'Verified Buyer' }
+];
+
+function loadReviews() {
+  try {
+    const raw = localStorage.getItem(REVIEWS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length) return parsed;
+    }
+  } catch (e) {}
+  return DEFAULT_REVIEWS.slice();
+}
+
+let buyerReviews = loadReviews();
+
+function saveReviews() {
+  try { localStorage.setItem(REVIEWS_KEY, JSON.stringify(buyerReviews)); } catch (e) {}
+}
+
+function renderReviews() {
+  const grid = document.getElementById('reviewsGrid');
+  if (!grid) return;
+  const avgEl = document.getElementById('reviewsAvgBadge');
+  if (avgEl && buyerReviews.length) {
+    const avg = (buyerReviews.reduce((s, r) => s + Number(r.rating || 5), 0) / buyerReviews.length).toFixed(1);
+    avgEl.textContent = `${avg} ★ Rating (${buyerReviews.length})`;
+  }
+  grid.innerHTML = buyerReviews.map(r => {
+    const stars = '★'.repeat(Math.max(1, Math.min(5, Number(r.rating || 5))));
+    return `
+      <article class="rounded-3xl bg-white border border-pink-100 p-5 shadow-sm flex flex-col justify-between gap-3">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-amber-400 text-sm tracking-wide font-bold">${stars}</span>
+            <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">${escapeHtml(r.date || 'Verified Buyer')}</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">“${escapeHtml(r.text)}”</p>
+        </div>
+        <div class="flex items-center justify-between pt-2.5 border-t border-pink-50">
+          <div>
+            <div class="text-xs font-extrabold text-slate-800">${escapeHtml(r.name)}</div>
+            <div class="text-[10px] font-semibold text-pink-600">${escapeHtml(r.game || 'Game Account')}</div>
+          </div>
+          ${isAdmin ? `<button type="button" data-delete-review="${escapeHtml(r.id)}" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600" title="Delete Review"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+        </div>
+      </article>
+    `;
+  }).join('');
+  if (window.lucide) lucide.createIcons();
+}
+
+function updateGlobalSearchJump() {
+  const input = document.getElementById('globalSearchInput');
+  const wrap = document.getElementById('globalSearchJumpWrap');
+  const text = document.getElementById('globalSearchJumpText');
+  if (!input || !wrap || !text) return;
+  const q = input.value.trim();
+  if (!q) {
+    wrap.classList.add('hidden');
+    return;
+  }
+  const ql = q.toLowerCase();
+  const matches = state.accounts.filter(a =>
+    (a.id || '').toLowerCase().includes(ql) ||
+    (a.title || '').toLowerCase().includes(ql) ||
+    (a.rank || '').toLowerCase().includes(ql) ||
+    (a.description || '').toLowerCase().includes(ql) ||
+    (a.tags || []).some(t => String(t).toLowerCase().includes(ql))
+  );
+  text.textContent = `Found ${matches.length} account${matches.length === 1 ? '' : 's'} matching "${q}"`;
+  wrap.classList.remove('hidden');
+}
+
+document.addEventListener('click', (e) => {
+  const copyBtn = e.target.closest('[data-copy-id]');
+  if (copyBtn) {
+    e.stopPropagation();
+    const id = copyBtn.getAttribute('data-copy-id');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText('#' + id).then(() => showToast(`Copied #${id}!`)).catch(() => showToast('#' + id));
+    } else {
+      showToast(`Account ID: #${id}`);
+    }
+    return;
+  }
+  const delRev = e.target.closest('[data-delete-review]');
+  if (delRev && isAdmin) {
+    const id = delRev.getAttribute('data-delete-review');
+    buyerReviews = buyerReviews.filter(r => r.id !== id);
+    saveReviews();
+    renderReviews();
+    showToast('Review deleted.');
+  }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  renderReviews();
+
+  const gs = document.getElementById('globalSearchInput');
+  if (gs) gs.addEventListener('input', updateGlobalSearchJump);
+
+  const gsJump = document.getElementById('globalSearchJumpBtn');
+  if (gsJump && gs) {
+    gsJump.addEventListener('click', () => {
+      const q = gs.value.trim();
+      openGameView('__ALL__');
+      const accSearch = document.getElementById('accountSearchInput');
+      if (accSearch) {
+        accSearch.value = q;
+        renderGameDetail();
+      }
+    });
+  }
+
+  const openRevBtn = document.getElementById('openReviewModalBtn');
+  const revModal = document.getElementById('reviewModal');
+  if (openRevBtn && revModal) {
+    openRevBtn.addEventListener('click', () => {
+      revModal.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    });
+  }
+
+  const revForm = document.getElementById('reviewForm');
+  if (revForm) {
+    revForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('reviewNameInput').value.trim();
+      const game = document.getElementById('reviewGameInput').value.trim() || 'Game Account';
+      const rating = Number(document.getElementById('reviewRatingInput').value || 5);
+      const text = document.getElementById('reviewTextInput').value.trim();
+      if (!name || !text) return;
+      buyerReviews.unshift({ id: 'rev-' + Date.now(), name, game, rating, text, date: 'New Review' });
+      saveReviews();
+      renderReviews();
+      revForm.reset();
+      if (revModal) revModal.classList.add('hidden');
+      showToast('Thank you for your review!');
+      const waMsg = `Assalam o Alaikum! New Store Review:
+Name: ${name}
+Game: ${game}
+Rating: ${rating}/5
+Review: ${text}`;
+      window.open(buildWhatsappUrl(waMsg), '_blank', 'noopener,noreferrer');
+    });
+  }
+
+  const topBtn = document.getElementById('backToTopBtn');
+  if (topBtn) {
+    window.addEventListener('scroll', () => {
+      if (window.scrollY > 450) topBtn.classList.remove('hidden');
+      else topBtn.classList.add('hidden');
+    }, { passive: true });
+    topBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  }
 });
