@@ -145,3 +145,51 @@ body.admin-mode .admin-only-block {
 ::-webkit-scrollbar-thumb:hover {
   background: #ec4899;
 }
+
+/* Safe bottom spacing for mobile sticky nav */
+@media (max-width: 1023px) {
+  body {
+    padding-bottom: 72px;
+  }
+}
+
+/* Mobile Bottom Nav */
+.mobile-bottom-nav {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid rgba(236, 72, 153, 0.18);
+  box-shadow: 0 -8px 28px -12px rgba(236, 72, 153, 0.18);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* FAQ Accordion */
+details.faq-item > summary {
+  list-style: none;
+  cursor: pointer;
+}
+details.faq-item > summary::-webkit-details-marker {
+  display: none;
+}
+details.faq-item[open] .faq-chevron {
+  transform: rotate(180deg);
+}
+.faq-chevron {
+  transition: transform 0.2s ease;
+}
+
+/* Floating WhatsApp pulse */
+@keyframes waPulse {
+  0%, 100% { box-shadow: 0 10px 26px -6px rgba(37, 211, 102, 0.55); }
+  50% { box-shadow: 0 10px 34px -2px rgba(37, 211, 102, 0.78); }
+}
+.wa-float {
+  animation: waPulse 2.8s ease-in-out infinite;
+}
+
+/* Touch-friendly swipe lightbox */
+#lightboxImg {
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}

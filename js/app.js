@@ -45,6 +45,7 @@ let activeCategory = 'All';
 let tempAccountImages = [];
 let tempGameCover = '';
 let tempCurrencyImage = '';
+let tempProofImage = '';
 let tempProfilePic = '';
 let confirmCallback = null;
 let lightboxImages = [];
@@ -72,12 +73,18 @@ function openStateDB() {
 async function idbGetState() {
   try {
     const db = await openStateDB();
-    return await new Promise((resolve, reject) => {
+    const getKey = (key) => new Promise((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, 'readonly');
-      const req = tx.objectStore(IDB_STORE).get(STORAGE_KEY);
+      const req = tx.objectStore(IDB_STORE).get(key);
       req.onsuccess = () => resolve(req.result || null);
       req.onerror = () => reject(req.error);
     });
+    const current = await getKey(STORAGE_KEY);
+    if (current) return current;
+    // Fallback: recover older v5 data if present
+    const legacyV5 = await getKey('ayaz_game_marketplace_v5');
+    if (legacyV5) return legacyV5;
+    return null;
   } catch (e) {
     return null;
   }
@@ -100,7 +107,8 @@ function normalizeParsedState(parsed) {
       settings: { ...defaults.settings, ...(parsed.settings || {}) },
       games: parsed.games,
       accounts: parsed.accounts,
-      currencyPacks: Array.isArray(parsed.currencyPacks) ? parsed.currencyPacks : defaults.currencyPacks
+      currencyPacks: Array.isArray(parsed.currencyPacks) ? parsed.currencyPacks : defaults.currencyPacks,
+      proofs: Array.isArray(parsed.proofs) ? parsed.proofs : []
     };
   }
   return null;
@@ -380,6 +388,8 @@ function syncBranding() {
   setTxt('heroDescription', description);
   setHref('headerWhatsappLink', waLink);
   setHref('footerWhatsappLink', waLink);
+  setHref('mNavWa', waLink);
+  setHref('floatingWaBtn', waLink);
 
   const avatar = document.getElementById('ownerAvatarNav');
   if (avatar) {
@@ -412,6 +422,11 @@ function updateCartBadge() {
   if (!badge) return;
   badge.textContent = cart.length;
   badge.classList.toggle('hidden', cart.length === 0);
+  const mBadge = document.getElementById('mNavCartBadge');
+  if (mBadge) {
+    mBadge.textContent = cart.length;
+    mBadge.classList.toggle('hidden', cart.length === 0);
+  }
 }
 
 function addToCart(accountId) {
@@ -553,6 +568,7 @@ function renderHub() {
 
   renderFeaturedAccounts();
   renderCurrencyPacks();
+  renderProofs();
   if (window.lucide) lucide.createIcons();
 }
 
@@ -572,12 +588,20 @@ function renderFeaturedAccounts() {
 function attachImageFallbacks(root) {
   root.querySelectorAll('img[data-cover-fallback], img[data-fallback]').forEach(img => {
     img.addEventListener('error', () => {
-      if (img.dataset.fallback && img.src !== img.dataset.fallback) {
-        img.src = img.dataset.fallback;
-      } else {
+      const step = Number(img.dataset.fbStep || 0);
+      const fb = (img.dataset.fallback || '').trim();
+      let fbAbs = '';
+      if (fb) {
+        try { fbAbs = new URL(fb, window.location.href).href; } catch (e) { fbAbs = fb; }
+      }
+      if (step === 0 && fb && img.src !== fbAbs) {
+        img.dataset.fbStep = '1';
+        img.src = fb;
+      } else if (step < 2) {
+        img.dataset.fbStep = '2';
         img.src = createFallbackSvgDataUri(img.dataset.coverFallback || img.alt || 'Game');
       }
-    }, { once: true });
+    });
   });
 }
 
@@ -597,7 +621,7 @@ function openHubView(updateHash = true) {
   if (updateHash && window.location.hash) {
     history.pushState(null, '', window.location.pathname + window.location.search);
   }
-  document.title = `${state.settings.storeName || 'Game Accounts Marketplace'} — Dream Cricket, HCR2, WCC3, WCC2, WCC4, RC20, Sachin Saga Pro`;
+  document.title = `${state.settings.storeName || 'Game Accounts Marketplace'} — Dream Cricket, HCR2 & WCC3`;
   document.getElementById('gameAccountsView').classList.add('hidden');
   document.getElementById('gamesHubView').classList.remove('hidden');
   renderHub();
@@ -644,6 +668,24 @@ function openAllAccountsView(updateHash = true) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+function getSaleInfo(acc) {
+  const curPkr = Number(acc.price) || Number((acc.prices || {}).PKR) || 0;
+  const oldPkr = Number(acc.oldPricePkr) || 0;
+  if (oldPkr > curPkr && curPkr > 0) {
+    const pct = Math.round(((oldPkr - curPkr) / oldPkr) * 100);
+    return { onSale: true, oldPkr, pct };
+  }
+  return { onSale: false, oldPkr: 0, pct: 0 };
+}
+
+function buildAccountShareText(acc) {
+  const game = state.games.find(g => g.id === acc.gameId);
+  const gameName = game ? game.name : 'Game Account';
+  const tags = (acc.tags || []).map(t => `✅ ${t}`).join('\n');
+  const link = `${window.location.origin}${window.location.pathname}#account=${encodeURIComponent(acc.id)}`;
+  return `🔥 ${gameName} — ${acc.title}\n🆔 ID: #${acc.id} | ${acc.rank}\n💰 Price: ${formatAccountPrice(acc, true)}\n📦 Stock: ${getAccountStock(acc)}\n${tags ? '\n' + tags + '\n' : ''}\n📲 Order: ${state.settings.whatsapp || '+923268878899'}\n🔗 ${link}`;
+}
+
 function renderAccountCardHtml(acc, compact = false) {
   const game = state.games.find(g => g.id === acc.gameId);
   const gameName = game ? game.name : 'Game Account';
@@ -653,6 +695,7 @@ function renderAccountCardHtml(acc, compact = false) {
   const isSold = isAccountSoldOut(acc);
   const isSaved = wishlist.includes(acc.id);
   const inCart = cart.includes(acc.id);
+  const sale = getSaleInfo(acc);
   const waMsg = `Assalam o Alaikum! I want to buy ${gameName} — ${acc.title} (#${acc.id}) for ${formatAccountPrice(acc, true)}.`;
   const waUrl = buildWhatsappUrl(waMsg);
 
@@ -660,7 +703,7 @@ function renderAccountCardHtml(acc, compact = false) {
     return `
       <article class="rounded-3xl bg-white border border-pink-100 overflow-hidden card-glow flex flex-col justify-between shadow-sm">
         <div class="relative aspect-[16/10] bg-pink-50 cursor-pointer" data-view-account="${escapeHtml(acc.id)}">
-          <img src="${escapeHtml(pics[0])}" data-fallback="${escapeHtml(fallbackCover)}" alt="${escapeHtml(acc.title)}" class="w-full h-full object-cover" />
+          <img src="${escapeHtml(pics[0])}" data-fallback="${escapeHtml(fallbackCover)}" loading="lazy" alt="${escapeHtml(acc.title)}" class="w-full h-full object-cover" />
           <div class="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent"></div>
           <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 text-pink-600 text-[10px] font-extrabold shadow-sm">${escapeHtml(gameName)}</span>
           <button type="button" data-toggle-wishlist="${escapeHtml(acc.id)}" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 flex items-center justify-center shadow-sm hover:scale-110 transition-transform" title="Save to Wishlist">
@@ -677,7 +720,7 @@ function renderAccountCardHtml(acc, compact = false) {
             </div>
           </div>
           <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-pink-100">
-            <span class="text-sm font-black text-pink-600">${formatAccountPrice(acc, true)}</span>
+            <div class="flex flex-col leading-tight">${sale.onSale ? `<span class="text-[10px] text-slate-400 line-through">${formatPrice(sale.oldPkr, false, false)}</span>` : ''}<span class="text-sm font-black text-pink-600">${formatAccountPrice(acc, true)}</span></div>
             <div class="flex items-center gap-1.5">
               ${!isSold ? `
                 <button type="button" data-add-cart="${escapeHtml(acc.id)}" class="px-2.5 py-1.5 rounded-xl ${inCart ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-pink-500 hover:bg-pink-600 text-white'} text-[11px] font-bold transition-colors">
@@ -709,9 +752,7 @@ function renderAccountCardHtml(acc, compact = false) {
               <button type="button" data-toggle-wishlist="${escapeHtml(acc.id)}" class="w-8 h-8 rounded-xl bg-pink-50 hover:bg-pink-100 border border-pink-100 flex items-center justify-center transition-colors" title="Save to Wishlist">
                 <i data-lucide="heart" class="w-4 h-4 ${isSaved ? 'fill-pink-500 text-pink-500' : 'text-slate-500'}"></i>
               </button>
-              <span class="px-3 py-1 rounded-full bg-pink-50 border border-pink-200 text-pink-600 font-black text-sm sm:text-base inline-block whitespace-nowrap">
-                ${formatAccountPrice(acc, true)}
-              </span>
+              <div class="flex flex-col items-end leading-tight">${sale.onSale ? `<div class="flex items-center gap-1 mb-0.5"><span class="px-1.5 py-0.5 rounded bg-rose-500 text-white text-[9px] font-black">-${sale.pct}%</span><span class="text-[11px] text-slate-400 line-through">${formatPrice(sale.oldPkr, false, false)}</span></div>` : ''}<span class="px-3 py-1 rounded-full bg-pink-50 border border-pink-200 text-pink-600 font-black text-sm sm:text-base inline-block whitespace-nowrap">${formatAccountPrice(acc, true)}</span></div>
             </div>
           </div>
           <div>
@@ -735,7 +776,7 @@ function renderAccountCardHtml(acc, compact = false) {
         <!-- Cover Screenshot + Thumbnail Strip -->
         <div class="space-y-2">
           <button type="button" data-lightbox-acc="${escapeHtml(acc.id)}" data-lightbox-idx="0" class="relative w-full aspect-[16/9] rounded-2xl overflow-hidden border border-pink-100 hover:border-pink-400 bg-pink-50 group block focus:outline-none">
-            <img src="${escapeHtml(pics[0])}" data-fallback="${escapeHtml(fallbackCover)}" alt="${escapeHtml(acc.title)} Cover" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+            <img src="${escapeHtml(pics[0])}" data-fallback="${escapeHtml(fallbackCover)}" loading="lazy" alt="${escapeHtml(acc.title)} Cover" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
             <div class="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent"></div>
             <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
               ${acc.pinned ? '<span class="px-2.5 py-0.5 rounded-full bg-pink-600 text-white text-[10px] font-black shadow">TOP</span>' : ''}
@@ -749,7 +790,7 @@ function renderAccountCardHtml(acc, compact = false) {
             <div class="grid grid-cols-4 gap-2">
               ${pics.slice(1, 5).map((src, i) => `
                 <button type="button" data-lightbox-acc="${escapeHtml(acc.id)}" data-lightbox-idx="${i + 1}" class="relative aspect-square rounded-xl overflow-hidden border border-pink-100 hover:border-pink-400 bg-pink-50 group focus:outline-none">
-                  <img src="${escapeHtml(src)}" data-fallback="${escapeHtml(fallbackCover)}" alt="${escapeHtml(acc.title)} Pic ${i + 2}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                  <img src="${escapeHtml(src)}" data-fallback="${escapeHtml(fallbackCover)}" loading="lazy" alt="${escapeHtml(acc.title)} Pic ${i + 2}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                 </button>
               `).join('')}
             </div>
@@ -852,11 +893,17 @@ function renderGameAccounts() {
 
   const q = document.getElementById('accountSearchInput').value.trim().toLowerCase();
   const statusF = document.getElementById('accountStatusFilter').value;
+  const priceFEl = document.getElementById('accountPriceFilter');
+  const priceF = priceFEl ? priceFEl.value : 'all';
   const sortBy = document.getElementById('accountSortSelect').value;
 
   let list = gameAccs.filter(acc => {
     if (statusF === 'Available' && isAccountSoldOut(acc)) return false;
     if (statusF === 'Sold' && !isAccountSoldOut(acc)) return false;
+    const pkrVal = Number(acc.price) || Number((acc.prices || {}).PKR) || 0;
+    if (priceF === 'under5' && pkrVal >= 5000) return false;
+    if (priceF === '5to15' && (pkrVal < 5000 || pkrVal > 15000)) return false;
+    if (priceF === 'over15' && pkrVal <= 15000) return false;
     if (!q) return true;
     return (
       acc.id.toLowerCase().includes(q) ||
@@ -894,6 +941,26 @@ function renderGameAccounts() {
   if (window.lucide) lucide.createIcons();
 }
 
+function extractCurrencyTiers(description) {
+  const lines = String(description || '').split('\n').map(l => l.trim()).filter(Boolean);
+  const tiers = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.startsWith('⚡') || /^\d[\d,]*\s*(gems?|coins?|diamonds?|platinum|uc)/i.test(line)) {
+      const cleanLabel = line.replace(/^⚡\s*/, '').trim();
+      let detail = '';
+      if (i + 1 < lines.length && (lines[i + 1].includes('PKR') || lines[i + 1].includes('INR') || lines[i + 1].includes('BDT') || lines[i + 1].includes('USDT'))) {
+        detail = lines[i + 1].trim();
+      }
+      tiers.push({
+        label: cleanLabel,
+        value: detail ? `${cleanLabel} (${detail})` : cleanLabel
+      });
+    }
+  }
+  return tiers.slice(0, 8);
+}
+
 function renderCurrencyPackCardHtml(pack) {
   const game = state.games.find(g => g.id === pack.gameId);
   const gameName = game ? game.name : 'Game Top-Up';
@@ -920,6 +987,16 @@ function renderCurrencyPackCardHtml(pack) {
           </div>
           <h3 class="text-base sm:text-lg font-extrabold text-slate-800 leading-snug">${escapeHtml(pack.title)}</h3>
           ${pack.badge ? `<div class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5">${escapeHtml(pack.badge)}</div>` : ''}
+          ${(() => {
+            const tiers = extractCurrencyTiers(pack.description);
+            if (!tiers.length) return '';
+            return `<div class="space-y-1.5">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Tap a Package to Order</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${tiers.map(t => `<button type="button" data-order-currency="${escapeHtml(pack.id)}" data-tier-value="${escapeHtml(t.value)}" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-pink-500 hover:text-white border border-pink-200 text-[11px] font-bold text-pink-700 transition-colors shadow-sm">${escapeHtml(t.label)}</button>`).join('')}
+              </div>
+            </div>`;
+          })()}
           <div class="bg-pink-50/50 border border-pink-100 rounded-2xl p-3.5 text-xs sm:text-[13px] text-slate-700 leading-relaxed whitespace-pre-line max-h-64 overflow-y-auto">${escapeHtml(pack.description || '')}</div>
         </div>
       </div>
@@ -970,6 +1047,38 @@ function renderGameCurrencyPacks(gameId) {
   }
   wrap.classList.remove('hidden');
   grid.innerHTML = packs.map(p => renderCurrencyPackCardHtml(p)).join('');
+  attachImageFallbacks(grid);
+}
+
+
+function renderProofs() {
+  const section = document.getElementById('proofsSection');
+  const grid = document.getElementById('proofsGrid');
+  if (!section || !grid) return;
+  const proofs = state.proofs || [];
+  if (!proofs.length && !isAdmin) {
+    section.classList.add('hidden');
+    grid.innerHTML = '';
+    return;
+  }
+  section.classList.remove('hidden');
+  if (!proofs.length) {
+    grid.innerHTML = '<div class="col-span-full text-center py-8 glass rounded-3xl text-xs text-slate-500">No delivery proofs yet. Tap <strong>Add Proof</strong> in Admin Mode to upload Google Payment receipts or handover screenshots.</div>';
+    return;
+  }
+  grid.innerHTML = proofs.map((p, idx) => `
+    <div class="group relative rounded-2xl bg-white border border-pink-100 overflow-hidden shadow-sm card-glow">
+      <button type="button" data-lightbox-proof="${idx}" class="block w-full aspect-square bg-pink-50 overflow-hidden focus:outline-none">
+        <img src="${escapeHtml(sanitizeImageSrc(p.image))}" loading="lazy" alt="${escapeHtml(p.caption || 'Delivery Proof')}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+      </button>
+      <div class="p-2.5 flex items-center justify-between gap-2">
+        <span class="text-[11px] font-bold text-slate-700 truncate">${escapeHtml(p.caption || 'Verified Delivery')}</span>
+        <button type="button" data-delete-proof="${escapeHtml(p.id)}" title="Delete Proof" class="admin-only p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 shrink-0">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </div>
+  `).join('');
   attachImageFallbacks(grid);
 }
 
@@ -1043,8 +1152,14 @@ function openAccountDetailModal(accountId) {
           <i data-lucide="message-circle" class="w-4 h-4"></i>
           ${isSold ? 'Sold Out' : 'Order on WhatsApp'}
         </a>
-        <button type="button" data-copy-id="${escapeHtml(acc.id)}" class="px-4 py-3 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
+        <button type="button" data-copy-id="${escapeHtml(acc.id)}" class="px-3.5 py-3 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
           <i data-lucide="copy" class="w-4 h-4"></i> Copy ID
+        </button>
+        <button type="button" data-copy-link="${escapeHtml(acc.id)}" class="px-3.5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
+          <i data-lucide="link" class="w-4 h-4"></i> Copy Link
+        </button>
+        <button type="button" data-copy-post="${escapeHtml(acc.id)}" class="px-3.5 py-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-bold flex items-center gap-1.5 transition-colors">
+          <i data-lucide="share-2" class="w-4 h-4"></i> Post Text
         </button>
       </div>
     </div>
@@ -1305,6 +1420,7 @@ function openAccountForm(accountId = null, presetGameId = null) {
     document.getElementById('accTitleInput').value = acc.title;
     const p = acc.prices || {};
     document.getElementById('accPricePkrInput').value = p.PKR ?? acc.price ?? '';
+    document.getElementById('accOldPricePkrInput').value = acc.oldPricePkr || '';
     document.getElementById('accPriceInrInput').value = p.INR || '';
     document.getElementById('accPriceBdtInput').value = p.BDT || '';
     document.getElementById('accPriceUsdInput').value = p.USDT ?? p.USD ?? '';
@@ -1320,6 +1436,7 @@ function openAccountForm(accountId = null, presetGameId = null) {
     document.getElementById('accountFormTitle').textContent = 'Add New Account';
     document.getElementById('accEditId').value = '';
     document.getElementById('accountForm').reset();
+    document.getElementById('accOldPricePkrInput').value = '';
     document.getElementById('accStockInput').value = 1;
     document.getElementById('accFeaturedInput').checked = false;
     document.getElementById('accPinnedInput').checked = false;
@@ -1392,14 +1509,14 @@ function openCurrencyForm(packId = null, presetGameId = null) {
   if (window.lucide) lucide.createIcons();
 }
 
-function openCurrencyOrderModal(packId) {
+function openCurrencyOrderModal(packId, presetTier = '') {
   const pack = (state.currencyPacks || []).find(p => p.id === packId);
   if (!pack) return;
   const game = state.games.find(g => g.id === pack.gameId);
   document.getElementById('currOrderPackId').value = pack.id;
   document.getElementById('currOrderGameBadge').textContent = `${game ? game.name : 'Game'} • ${pack.currencyType || 'Top-Up'}`;
   document.getElementById('currOrderPackTitle').textContent = pack.title;
-  document.getElementById('currOrderTierInput').value = '';
+  document.getElementById('currOrderTierInput').value = presetTier || '';
   document.getElementById('currOrderAccountInput').value = '';
   document.getElementById('currOrderBuyerName').value = '';
 
@@ -1478,6 +1595,10 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (hash.startsWith('#game=')) {
       const gid = decodeURIComponent(hash.slice(6));
       openGameView(gid, false);
+    } else if (hash.startsWith('#account=')) {
+      const aid = decodeURIComponent(hash.slice(9));
+      openHubView(false);
+      setTimeout(() => openAccountDetailModal(aid), 120);
     } else {
       openHubView(false);
     }
@@ -1502,11 +1623,29 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('globalSearchInput').addEventListener('input', renderHub);
   document.getElementById('accountSearchInput').addEventListener('input', renderGameAccounts);
   document.getElementById('accountStatusFilter').addEventListener('change', renderGameAccounts);
+  document.getElementById('accountPriceFilter').addEventListener('change', renderGameAccounts);
   document.getElementById('accountSortSelect').addEventListener('change', renderGameAccounts);
 
   document.getElementById('openWishlistBtn').addEventListener('click', openWishlistModal);
   document.getElementById('openCartBtn').addEventListener('click', openCartModal);
   document.getElementById('openAnalyticsBtn').addEventListener('click', openAnalyticsModal);
+  document.getElementById('mNavHome').addEventListener('click', () => openHubView(true));
+  document.getElementById('mNavTopups').addEventListener('click', () => {
+    if (currentView !== 'hub') openHubView(true);
+    setTimeout(() => {
+      const el = document.getElementById('currencyPacksSection');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }, 80);
+  });
+  document.getElementById('mNavAll').addEventListener('click', () => openAllAccountsView(true));
+  document.getElementById('mNavCart').addEventListener('click', openCartModal);
+  document.getElementById('addProofBtn').addEventListener('click', () => {
+    tempProofImage = '';
+    document.getElementById('proofForm').reset();
+    document.getElementById('proofPreviewWrap').classList.add('hidden');
+    document.getElementById('proofFormModal').classList.remove('hidden');
+    if (window.lucide) lucide.createIcons();
+  });
 
   document.getElementById('addGameBtnHero').addEventListener('click', () => openGameForm(null));
   document.getElementById('addAccountQuickBtn').addEventListener('click', () => openAccountForm(null, state.games[0]?.id));
@@ -1554,6 +1693,19 @@ document.addEventListener('DOMContentLoaded', () => {
       avatarTapTimer = setTimeout(() => { avatarTapCount = 0; }, 1200);
     }
   });
+  let lbTouchStartX = 0;
+  const lbModalEl = document.getElementById('lightboxModal');
+  lbModalEl.addEventListener('touchstart', (e) => {
+    lbTouchStartX = e.changedTouches[0]?.screenX || 0;
+  }, { passive: true });
+  lbModalEl.addEventListener('touchend', (e) => {
+    const dx = (e.changedTouches[0]?.screenX || 0) - lbTouchStartX;
+    if (Math.abs(dx) > 45 && lightboxImages.length > 1) {
+      if (dx < 0) document.getElementById('lightboxNextBtn').click();
+      else document.getElementById('lightboxPrevBtn').click();
+    }
+  }, { passive: true });
+
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a') {
       e.preventDefault();
@@ -1609,14 +1761,16 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('exportBackupBtn').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const jsonStr = JSON.stringify(state);
+    const embeddedCount = (jsonStr.match(/data:image\//g) || []).length;
+    const blob = new Blob([jsonStr], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = `ayaz-marketplace-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Backup JSON downloaded!');
+    showToast(`Backup saved! (${embeddedCount} embedded pic${embeddedCount === 1 ? '' : 's'})`);
   });
 
   document.getElementById('importBackupInput').addEventListener('change', (e) => {
@@ -1727,6 +1881,52 @@ document.addEventListener('DOMContentLoaded', () => {
       openWishlistModal();
       if (currentView === 'hub') renderHub();
       else renderGameAccounts();
+      return;
+    }
+
+    const copyLinkBtn = e.target.closest('[data-copy-link]');
+    if (copyLinkBtn) {
+      const aid = copyLinkBtn.dataset.copyLink;
+      const link = `${window.location.origin}${window.location.pathname}#account=${encodeURIComponent(aid)}`;
+      navigator.clipboard?.writeText(link);
+      showToast('Direct account link copied!');
+      return;
+    }
+
+    const copyPostBtn = e.target.closest('[data-copy-post]');
+    if (copyPostBtn) {
+      const acc = state.accounts.find(a => a.id === copyPostBtn.dataset.copyPost);
+      if (acc) {
+        navigator.clipboard?.writeText(buildAccountShareText(acc));
+        showToast('Formatted post copied for WhatsApp/FB!');
+      }
+      return;
+    }
+
+    const lbProofBtn = e.target.closest('[data-lightbox-proof]');
+    if (lbProofBtn) {
+      const proofs = state.proofs || [];
+      if (proofs.length) {
+        lightboxImages = proofs.map(p => sanitizeImageSrc(p.image)).filter(Boolean);
+        lightboxIndex = Math.min(Number(lbProofBtn.dataset.lightboxProof) || 0, Math.max(0, lightboxImages.length - 1));
+        lightboxTitle = proofs[lightboxIndex]?.caption || 'Delivery Proof';
+        updateLightboxView();
+        document.getElementById('lightboxModal').classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+      }
+      return;
+    }
+
+    const delProofBtn = e.target.closest('[data-delete-proof]');
+    if (delProofBtn) {
+      const pid = delProofBtn.dataset.deleteProof;
+      openConfirm('Delete Proof', 'Remove this delivery proof screenshot?', () => {
+        state.proofs = (state.proofs || []).filter(p => p.id !== pid);
+        saveState();
+        renderProofs();
+        if (window.lucide) lucide.createIcons();
+        showToast('Proof deleted');
+      });
       return;
     }
 
@@ -1896,7 +2096,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const orderCurrBtn = e.target.closest('[data-order-currency]');
     if (orderCurrBtn) {
-      openCurrencyOrderModal(orderCurrBtn.dataset.orderCurrency);
+      openCurrencyOrderModal(orderCurrBtn.dataset.orderCurrency, orderCurrBtn.dataset.tierValue || '');
       return;
     }
 
@@ -1998,6 +2198,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const game = state.games.find(g => g.id === gameId);
     const title = document.getElementById('accTitleInput').value.trim();
     const price = Number(document.getElementById('accPricePkrInput').value) || 0;
+    const oldPricePkr = Math.max(0, Number(document.getElementById('accOldPricePkrInput').value) || 0);
     const priceInr = Number(document.getElementById('accPriceInrInput').value) || 0;
     const priceBdt = Number(document.getElementById('accPriceBdtInput').value) || 0;
     const priceUsdt = Number(document.getElementById('accPriceUsdInput').value) || 0;
@@ -2021,13 +2222,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (editId) {
       const idx = state.accounts.findIndex(a => a.id === editId);
       if (idx !== -1) {
-        state.accounts[idx] = { ...state.accounts[idx], gameId, title, price, prices, stock, rank, status, featured, pinned, description, tags, images };
+        state.accounts[idx] = { ...state.accounts[idx], gameId, title, price, oldPricePkr, prices, stock, rank, status, featured, pinned, description, tags, images };
       }
       showToast('Account updated!');
     } else {
       const prefix = gameId.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'ACC';
       const newId = `${prefix}-${Math.floor(100 + Math.random() * 900)}`;
-      state.accounts.unshift({ id: newId, gameId, title, price, prices, stock, rank, status, featured, pinned, description, tags, images });
+      state.accounts.unshift({ id: newId, gameId, title, price, oldPricePkr, prices, stock, rank, status, featured, pinned, description, tags, images });
       showToast('New account added!');
     }
 
@@ -2064,6 +2265,40 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('gameFormModal').classList.add('hidden');
     if (currentView === 'game' || currentView === 'all') renderGameAccounts();
     else renderHub();
+  });
+
+  document.getElementById('proofImageInput').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      tempProofImage = await compressImageFile(file, 900, 0.8);
+      document.getElementById('proofPreviewImg').src = tempProofImage;
+      document.getElementById('proofPreviewWrap').classList.remove('hidden');
+      showToast('Proof screenshot loaded!');
+    } catch (err) {
+      showToast('Failed to load proof screenshot.', 'error');
+    }
+    e.target.value = '';
+  });
+
+  document.getElementById('proofForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!tempProofImage) {
+      showToast('Please choose a proof screenshot first.', 'error');
+      return;
+    }
+    if (!Array.isArray(state.proofs)) state.proofs = [];
+    const caption = document.getElementById('proofCaptionInput').value.trim() || 'Verified Delivery';
+    state.proofs.unshift({
+      id: 'PRF-' + Date.now().toString().slice(-6),
+      image: tempProofImage,
+      caption
+    });
+    saveState();
+    document.getElementById('proofFormModal').classList.add('hidden');
+    renderProofs();
+    if (window.lucide) lucide.createIcons();
+    showToast('Delivery proof added!');
   });
 
   document.getElementById('currImageInput').addEventListener('change', async (e) => {
